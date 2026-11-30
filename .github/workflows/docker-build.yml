@@ -2,13 +2,8 @@ name: Build and Push Docker Image
 
 on:
   push:
-    branches: [main]
-    # Optionnel : ne déclenche que si le Dockerfile ou le code change
-    # paths:
-    #   - 'Dockerfile'
-    #   - 'python_scripts/**'
-    #   - 'pyproject.toml'
-  workflow_dispatch: {}  # permet de déclencher manuellement depuis l'UI GitHub
+    tags:
+      - '**'
 
 env:
   REGISTRY: ghcr.io
@@ -41,8 +36,7 @@ jobs:
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
-            type=raw,value=latest
-            type=sha,format=short
+            type=ref,event=tag
 
       - name: Build and push
         uses: docker/build-push-action@v6

@@ -277,7 +277,7 @@ def process_single_sample_worker(
             region_lines.append(f"{sample_name},{start},{end},{subtype},{end - start + 1}\n")
 
     if 'l' in wto:
-        from python_scripts.figs import visualize_combined_light
+        from sbtr.figs import visualize_combined_light
         out_path = str(sample_vis_dir / f"{sample_name}_light_preds.svg")
         visualize_combined_light(
             regions_aligned=crf_result["regions_aligned"],
@@ -291,7 +291,7 @@ def process_single_sample_worker(
         )
 
     if 'f' in wto:
-        from python_scripts.figs import visualize_sample_probs
+        from sbtr.figs import visualize_sample_probs
         out_path = str(sample_vis_dir / f"{sample_name}_preds.png")
         visualize_sample_probs(
             preds_slice=preds_slice,

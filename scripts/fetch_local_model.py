@@ -29,12 +29,6 @@ def main(argv=None):
             allow_patterns=["*.json", "*.py", "*.txt"],
             local_dir=f"{a.dest}/backbone" if a.dest else None,
         )
-
-        backbone_code_dir = snapshot_download(
-            cfg["backbone_code_name"], revision=cfg.get("backbone_code_revision"), token=token,
-            allow_patterns=["*.json", "*.py", "*.txt"],
-            local_dir=f"{a.dest}/backbone_code" if a.dest else None,
-        )
     except GatedRepoError:
         sys.exit(f"{cfg['backbone_name']} is gated: accept its terms on huggingface.co with the account "
                 "that owns the token, then retry with HF_TOKEN set or `hf auth login`.")
@@ -42,7 +36,6 @@ def main(argv=None):
     print(                              # ← fix 4
         f"model:         {model_dir}\n"
         f"backbone:      {backbone_dir}\n"
-        f"backbone_code: {backbone_code_dir}"
     )
 
 if __name__ == "__main__":
