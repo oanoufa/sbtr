@@ -63,7 +63,10 @@ parser.add_argument('--bank_selection', choices=['diversity', 'reference'], defa
 parser.add_argument('--ref_fasta', type=str,
                     default='/pasteur/helix/projects/mPath/oanoufa/sbtr/data/input/HIV1_REF_2026_genome_DNA_seq.fasta.gz',
                     help="LANL reference FASTA (.fasta or .fasta.gz); only used with --bank_selection reference.")
-parser.add_argument('--sbtr_path', type=str, default=str(Path(__file__).resolve().parent / 'sbtr.py'))
+parser.add_argument('--model', type=str, default=None,
+                    help="Model id or local dir passed to sbtr (default: sbtr's own default).")
+parser.add_argument('--revision', type=str, default=None)
+parser.add_argument('--backbone', type=str, default=None)
 parser.add_argument('--mafft_bin', type=str, default='mafft')
 parser.add_argument('--num_cpu', type=int, default=1)
 parser.add_argument('--gpu', action='store_true')
@@ -174,17 +177,21 @@ def _farthest_point_sampling(
 
     return selected
 
-def _run_sbtr(records, tag, tmp_dir, sbtr_path, mafft_bin, num_cpu, batch_size, gpu):
-    """Run `sbtr.py --no_decoder` on records. Returns (preds memmap, is_real, rows), rows[k] = row of records[k]."""
+def _run_sbtr(records, tag, tmp_dir, mafft_bin, num_cpu, batch_size, gpu,
+              model=None, revision=None, backbone=None):
+    """Run `python -m sbtr --no_decoder` on records. Returns (preds memmap, is_real, rows), rows[k] = row of records[k]."""
     run_dir = Path(tmp_dir) / f"_sbtr_{tag}"
     run_dir.mkdir(parents=True, exist_ok=True)
     fasta = run_dir / "input.fasta"
-    # index ids: LANL ids clash with the reference ids inside sbtr.py
+    # index ids: LANL ids clash with the reference ids inside sbtrs
     SeqIO.write([SeqRecord(r.seq, id=f"q{k}", description="") for k, r in enumerate(records)],
                 str(fasta), "fasta")
-    cmd = [sys.executable, str(sbtr_path), "--seq", str(fasta), "--out_dir", str(run_dir),
+    cmd = [sys.executable, "-m", "sbtr", "--seq", str(fasta), "--out_dir", str(run_dir),
            "--tag", tag, "--mafft_bin", mafft_bin, "--num_cpu", str(num_cpu),
            "--batch_size", str(batch_size), "--no_decoder"]
+    for flag, val in (("--model", model), ("--revision", revision), ("--backbone", backbone)):
+        if val:
+            cmd += [flag, val]
     if gpu:
         cmd.append("--gpu")
     subprocess.run(cmd, check=True)
@@ -193,7 +200,7 @@ def _run_sbtr(records, tag, tmp_dir, sbtr_path, mafft_bin, num_cpu, batch_size, 
         order = {l.strip(): j for j, l in enumerate(f)}
     missing = [k for k in range(len(records)) if f"q{k}" not in order]
     if missing:
-        sys.exit(f"ERROR: {len(missing)} sequence(s) dropped by sbtr.py: {missing[:10]}")
+        sys.exit(f"ERROR: {len(missing)} sequence(s) dropped by sbtr: {missing[:10]}")
     preds   = np.load(run_dir / f"predictions_{tag}.npy", mmap_mode="r")
     is_real = np.load(run_dir / f"is_real_{tag}.npy")
     return preds, is_real, [order[f"q{k}"] for k in range(len(records))]
@@ -478,9 +485,10 @@ if __name__ == "__main__":
         n_crf_refs = sum("_" in t for t in ref_acc_to_type.values())
         print(f"Loaded {len(ref_acc_to_type)} reference accessions from {args.ref_fasta} ({n_crf_refs} CRF-type)")
 
-    sbtr_kw = dict(tag="pool", tmp_dir=out_dir, sbtr_path=args.sbtr_path,
+    sbtr_kw = dict(tag="pool", tmp_dir=out_dir,
                    mafft_bin=args.mafft_bin, num_cpu=args.num_cpu,
-                   batch_size=BATCH_SIZE, gpu=args.gpu)
+                   batch_size=BATCH_SIZE, gpu=args.gpu,
+                   model=args.model, revision=args.revision, backbone=args.backbone)
     reference_bank, reference_names, test_set = build_crf_reference_bank(
         crf_ref_path=CRF_FILE_PATH,
         hxb2_to_ata=hxb2_to_ata,

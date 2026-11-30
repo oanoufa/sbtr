@@ -23,6 +23,10 @@ dependencies = [
 [project.optional-dependencies]
 train = ["torchmetrics>=1.4"]
 preprocessing = ["beautifulsoup4>=4.12", "openpyxl>=3.1", "requests>=2.32"]
+test = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
 
 [project.scripts]
 sbtr = "sbtr.cli:main"

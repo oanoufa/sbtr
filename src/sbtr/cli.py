@@ -145,7 +145,8 @@ parser.add_argument(
 )
 
 
-
+VALID_NT = set("ACGTRYKMSWBDHVN")  # IUPAC DNA
+_BAD_ID_CHARS = re.compile(r"[^A-Za-z0-9._+\-]")
 
 def _is_hxb2(rec_id: str) -> bool:
     return rec_id == HXB2_ACC or HXB2_ACC in re.split(r"[.|_]", rec_id)
@@ -447,9 +448,6 @@ def main(argv=None):
     # Points to the directory where this python file is located
     SCRIPT_DIR = Path(__file__).resolve().parent
     WORKSPACE_PATH = SCRIPT_DIR.parents[0]
-
-    VALID_NT = set("ACGTRYKMSWBDHVN")  # IUPAC DNA
-    _BAD_ID_CHARS = re.compile(r"[^A-Za-z0-9._+\-]")
 
     n_packed = int(np.ceil(NUM_SUBTYPES / 8))
     torch.set_float32_matmul_precision('high')

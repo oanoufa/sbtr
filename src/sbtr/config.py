@@ -82,9 +82,10 @@ MODEL_CONFIG = {
     # Model
     "model_name": "oanoufa/sbtr_ntv3_650M", # oanoufa/sbtr_ntv3_650M oanoufa/sbtr_custom
     "backbone": "InstaDeepAI/NTv3_pretrained", # InstaDeepAI/NTv3_pretrained zhihan1996/DNABERT-2-117M InstaDeepAI/NTv3_650M_pre InstaDeepAI/nucleotide-transformer-v2-500m-multi-species
+    "backbone_revision": "fd58207244d828957e633c591f9babd8bb2b970e",
     "tokenizer": "InstaDeepAI/NTv3_pretrained", # /pasteur/helix/projects/mPath/oanoufa/sbtr/data/model/tokenizer/custom_hiv_tokenizer
     "checkpoint_name": f"sbtr_v{VERSION}.pt",
-    "load_checkpoint": False, # Whether to load from checkpoint to resume training or start fresh training
+    "load_checkpoint": True, # Whether to load from checkpoint to resume training or start fresh training
     "model_version": VERSION,
 
     # Data
@@ -98,7 +99,7 @@ MODEL_CONFIG = {
 
     # Training
     "batch_size": 8,
-    "num_steps_training": 300000,
+    "num_steps_training": 0,
     # Only batch_size * num_steps_training samples will be used for training (randomly sampled from the training split)
     "log_every_n_steps": 10000,
     "learning_rate": 1e-4,

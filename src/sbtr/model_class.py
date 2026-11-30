@@ -105,9 +105,10 @@ class HFModelForHIVSubtyping(PreTrainedModel):
     def from_pretrained_backbone(cls, config: HIVSubtypingConfig):
         """Helper method used ONLY when starting training from scratch."""
         model = cls(config)
+        rev = config.backbone_revision
         model.backbone = AutoModelForMaskedLM.from_pretrained(
-            config.backbone_name,
-            trust_remote_code=True,
+            config.backbone_name, trust_remote_code=True,
+            revision=rev, code_revision=rev,
         )
         model.backbone.model.lm_head.requires_grad_(False)
         return model

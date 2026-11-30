@@ -18,7 +18,7 @@ from sbtr import config
 from sbtr.dataset_class import HIVSequenceDataset, open_memmaps
 from sbtr.model_class import HFModelForHIVSubtyping, HIVSubtypingConfig
 from sbtr.metrics_class import HIVSubtypingMetrics, train_step, validation_step
-from figs import visualize_confusion_matrix
+from sbtr.figs import visualize_confusion_matrix
 
 from huggingface_hub import login
 TOKEN_PATH = config.TOKEN_PATH
@@ -82,6 +82,7 @@ if __name__ == "__main__":
 
     model_param = HIVSubtypingConfig(
         backbone_name = MODEL_CONFIG["backbone"],
+        backbone_revision = MODEL_CONFIG["backbone_revision"],
         num_subtypes = NUM_SUBTYPES,
         smooth_kernel = MODEL_CONFIG["smooth_kernel"],
         embed_layer = MODEL_CONFIG["embed_layer"],

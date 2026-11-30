@@ -18,7 +18,6 @@ from itertools import groupby, product
 import plotly.io as pio
 import plotly.colors as pc
 import matplotlib.patches as mpatches
-pio.defaults.default_format = "png"
 from collections import Counter
 from pathlib import Path
 import random
