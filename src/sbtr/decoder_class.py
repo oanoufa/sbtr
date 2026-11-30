@@ -22,9 +22,7 @@ ATA_LEN = config.ATA_LEN
 LTR_LABELS = {"5'LTR", "3'LTR"}
 PURE_THR = config.PURE_THR
 MIN_COVERAGE = config.MIN_COVERAGE
-
-WORKSPACE_PATH = Path(__file__).resolve().parents[2]
-CRF_SEGMENTS_BD_ATA = WORKSPACE_PATH / "data" / "lanl_crf_segments_brokedown_aln.csv"
+CRF_SEGMENTS_BD_ATA = config.CRF_SEGMENTS_BD_ATA  # CSV file with CRF segment definitions
 
 # CRF-specific labels: a sequence made only of these is never called "pure".
 CRF_LIKE_LABELS = {"E", "A5"}

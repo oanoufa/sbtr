@@ -32,8 +32,9 @@ COPY --from=mafft-builder /usr/local/libexec/mafft/ /usr/local/libexec/mafft/
 
 WORKDIR /app
 
-# Download repository
-RUN curl -fsSL https://github.com/oanoufa/sbtr/archive/refs/heads/main.tar.gz | \
+# Download a pinned stable release; override with --build-arg SBTR_TAG=vX.Y.Z.
+ARG SBTR_TAG=v0.6.0
+RUN curl -fsSL "https://github.com/oanoufa/sbtr/archive/refs/tags/${SBTR_TAG}.tar.gz" | \
     tar -xzf - -C /app --strip-components=1
 
 # Install dependencies from the project metadata.
@@ -58,5 +59,5 @@ ENV TMPDIR=/tmp \
 RUN mkdir -p /tmp/mpl_config /tmp/huggingface /tmp/mafft /tmp/cache \
     && chmod -R 1777 /tmp
 
-ENTRYPOINT ["python", "src/sbtr/cli.py"]
+ENTRYPOINT ["sbtr"]
 CMD ["--help"]
