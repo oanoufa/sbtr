@@ -116,7 +116,6 @@ MODEL_CONFIG = {
 
     # Inference
     "inference_batch_size": 8, # 1 is faster if on cpu
-    "min_compile_threshold": 1000, # Minimum number of sequences to compile the model with torch.compile (if available)
 
     # General
     "seed": 42,

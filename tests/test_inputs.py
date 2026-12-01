@@ -3,7 +3,9 @@ import pytest
 from Bio.Seq import Seq
 from Bio.SeqRecord import SeqRecord
 
-from sbtr import cli, config
+from sbtr import config
+from sbtr.preprocessing_aux import sanitize_ids, check_inputs
+
 
 GOOD = "ACGT" * (config.MIN_INFORMATIVE_BP // 4 + 1)
 
@@ -15,7 +17,7 @@ def rec(id_, seq=GOOD):
 def test_sanitize_ids_renames_and_deduplicates(tmp_path):
     records = [rec("a b|c"), rec("dup"), rec("dup"), rec("REF1")]
     mapping = tmp_path / "map.csv"
-    cli.sanitize_ids(records, {"ref1"}, mapping)
+    sanitize_ids(records, {"ref1"}, mapping)
     assert [r.id for r in records] == ["a.b.c", "dup", "dup_2", "REF1_2"]
     df = pd.read_csv(mapping)
     assert list(df.columns) == ["original_id", "new_id"]
@@ -24,7 +26,7 @@ def test_sanitize_ids_renames_and_deduplicates(tmp_path):
 
 def test_sanitize_ids_writes_empty_mapping(tmp_path):
     mapping = tmp_path / "map.csv"
-    cli.sanitize_ids([rec("ok")], set(), mapping)
+    sanitize_ids([rec("ok")], set(), mapping)
     df = pd.read_csv(mapping)
     assert list(df.columns) == ["original_id", "new_id"] and df.empty
 
@@ -33,7 +35,7 @@ def test_check_inputs_skips_invalid_and_converts_rna(tmp_path):
     records = [rec("ok"), rec("rna", GOOD.replace("T", "U")),
                rec("bad", GOOD + "XZ"), rec("short", "ACGT")]
     skipped = tmp_path / "skipped.csv"
-    kept = cli.check_inputs(records, set(), skipped_path=skipped)
+    kept = check_inputs(records, set(), skipped_path=skipped)
     assert [r.id for r in kept] == ["ok", "rna"]
     assert "U" not in str(kept[1].seq)
     assert list(pd.read_csv(skipped)["sequence_name"]) == ["bad", "short"]
@@ -41,5 +43,5 @@ def test_check_inputs_skips_invalid_and_converts_rna(tmp_path):
 
 def test_check_inputs_exits_when_nothing_valid(tmp_path):
     with pytest.raises(SystemExit):
-        cli.check_inputs([rec("x", "ACGT")], set(), skipped_path=tmp_path / "s.csv")
+        check_inputs([rec("x", "ACGT")], set(), skipped_path=tmp_path / "s.csv")
     assert (tmp_path / "s.csv").exists()

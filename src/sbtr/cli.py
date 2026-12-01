@@ -120,14 +120,14 @@ model_group = parser.add_argument_group("Model")
 model_group.add_argument(
     "--model",
     type=str,
-    default=MODEL_CONFIG["model_name"],
-    help="Hugging Face model ID or path to a local model directory.",
+    default=os.environ.get("SBTR_MODEL_DIR", MODEL_CONFIG["model_name"]),
+    help="If set, uses $SBTR_MODEL_DIR, otherwise using Hugging Face model ID. Can also be the path to a local model directory.",
 )
 model_group.add_argument(
     "--backbone",
     type=str,
-    default=None,
-    help="Local directory with the backbone config and code (overrides the Hub backbone "
+    default=os.environ.get("SBTR_BACKBONE_DIR"),
+    help="If set, uses $SBTR_BACKBONE_DIR. Local directory with the backbone config and code (overrides the Hub backbone "
          "named in the model's config.json). Use it for offline runs without a token.",
 )
 model_group.add_argument(
@@ -477,9 +477,6 @@ def main(argv=None):
     model = model.to(device)
     model.eval()
 
-    if device.type == "cuda" and N >= MODEL_CONFIG["min_compile_threshold"] and hasattr(torch, "compile"):
-        print("Compiling model with torch.compile...", flush=True)
-        model = torch.compile(model)
     print(f"Model parameters: {sum(p.numel() for p in model.parameters()):,}", flush=True)
 
     # Dataset + loader

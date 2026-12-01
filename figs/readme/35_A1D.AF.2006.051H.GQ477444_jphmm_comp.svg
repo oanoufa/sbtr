@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="282" viewBox="0 0 1100 282" font-family="Helvetica, Arial, sans-serif">
+<defs><pattern id="p-hatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="4" stroke="#000" stroke-width="1" stroke-opacity="0.6"/></pattern><pattern id="p-plus" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M3 1v4M1 3h4" stroke="#000" stroke-width="0.9" stroke-opacity="0.6" fill="none"/></pattern><pattern id="p-cross" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M0 0L5 5M5 0L0 5" stroke="#000" stroke-width="0.8" stroke-opacity="0.6" fill="none"/></pattern><pattern id="p-dots" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2.5" cy="2.5" r="0.9" fill="#000" fill-opacity="0.6"/></pattern></defs>
+<text x="40" y="21" font-size="13" font-weight="bold">Sequence 35_A1D.AF.2006.051H.GQ477444  —  length 8598 bp</text>
+<text x="40" y="42" font-size="12" font-weight="bold" fill="#222">sbtr</text>
+<path fill="#185FA5" fill-opacity="0.88" d="M40.1 52.8h52.8v20.2h-52.8zM92.9 52.8h72.3v20.2h-72.3zM165.2 52.8h7.6v20.2h-7.6zM172.8 52.8h18.7v20.2h-18.7zM191.5 52.8h5.5v20.2h-5.5zM197 52.8h2.7v20.2h-2.7zM191.4 101h8.3v20.2h-8.3zM235.5 101h21.8v20.2h-21.8zM257.3 101h36.2v20.2h-36.2zM311.3 101h11.3v20.2h-11.3zM341 101h6.3v20.2h-6.3zM359.2 101h33.8v20.2h-33.8zM393 101h36.8v20.2h-36.8zM429.8 101h89.5v20.2h-89.5zM654.5 101h195v20.2h-195zM859.1 101h17.9v20.2h-17.9zM877 101h119.4v20.2h-119.4zM513.7 52.8h62.3v20.2h-62.3zM569.5 101h32.8v20.2h-32.8zM629.3 77.3h43.6v20.2h-43.6zM999.2 52.8h80.7v20.2h-80.7zM600.4 77.3h24.8v20.2h-24.8zM945.1 52.8h10.5v20.2h-10.5zM614.8 101h10.4v20.2h-10.4zM945.1 77.3h36.5v20.2h-36.5z"/>
+<defs><path id="f42e66204_0_s1" d="M205.3 52.8h25.5v20.2h-25.5zM205.3 101h30.1v20.2h-30.1zM293.6 101h17.6v20.2h-17.6zM322.6 101h18.3v20.2h-18.3zM347.4 101h11.7v20.2h-11.7zM849.6 101h9.4v20.2h-9.4z"/></defs>
+<use href="#f42e66204_0_s1" fill="#BA7517" fill-opacity="0.88"/>
+<use href="#f42e66204_0_s1" fill="url(#p-hatch)"/>
+<path fill="none" stroke="#000" stroke-width="0.5" d="M40 52.8h52.9v20.2h-52.9zM92.9 52.8h72.3v20.2h-72.3zM165.2 52.8h7.6v20.2h-7.6zM172.8 52.8h18.7v20.2h-18.7zM191.5 52.8h5.5v20.2h-5.5zM197 52.8h33.8v20.2h-33.8zM191.4 101h65.9v20.2h-65.9zM257.3 101h135.7v20.2h-135.7zM393 101h36.8v20.2h-36.8zM429.8 101h89.5v20.2h-89.5zM654.5 101h222.5v20.2h-222.5zM877 101h119.4v20.2h-119.4zM513.7 52.8h62.3v20.2h-62.3zM569.5 101h32.8v20.2h-32.8zM629.3 77.3h43.6v20.2h-43.6zM999.2 52.8h80.7v20.2h-80.7zM600.4 77.3h24.8v20.2h-24.8zM945.1 52.8h10.5v20.2h-10.5zM614.8 101h10.4v20.2h-10.4zM945.1 77.3h36.5v20.2h-36.5z"/>
+<polyline points="612.8,77.3 612.8,74.8 950.4,74.8 950.4,73.0" fill="none" stroke="#000" stroke-width="0.6"/>
+<polyline points="620.0,101.0 620.0,99.2 963.4,99.2 963.4,97.4" fill="none" stroke="#000" stroke-width="0.6"/>
+<polyline points="66.5,73.0 66.5,78.0" fill="none" stroke="#000" stroke-width="0.6"/>
+<polyline points="129.1,73.0 129.1,78.0" fill="none" stroke="#000" stroke-width="0.6"/>
+<polyline points="169.0,73.0 169.0,78.0" fill="none" stroke="#000" stroke-width="0.6"/>
+<polyline points="182.2,73.0 182.2,78.0" fill="none" stroke="#000" stroke-width="0.6"/>
+<polyline points="194.3,73.0 194.3,78.0" fill="none" stroke="#000" stroke-width="0.6"/>
+<polyline points="325.2,101.0 325.2,96.0" fill="none" stroke="#000" stroke-width="0.6"/>
+<polyline points="411.4,101.0 411.4,96.0" fill="none" stroke="#000" stroke-width="0.6"/>
+<polyline points="585.9,101.0 585.9,96.0" fill="none" stroke="#000" stroke-width="0.6"/>
+<polyline points="765.7,101.0 765.7,96.0" fill="none" stroke="#000" stroke-width="0.6"/>
+<text x="820.6" y="71.2" font-size="12" text-anchor="middle"  stroke="#fff" stroke-width="1.2" stroke-opacity="0.7" paint-order="stroke">tat</text>
+<text x="831.3" y="95.6" font-size="12" text-anchor="middle"  stroke="#fff" stroke-width="1.2" stroke-opacity="0.7" paint-order="stroke">rev</text>
+<text x="66.5" y="78.4" font-size="12" text-anchor="middle" dominant-baseline="hanging" stroke="#fff" stroke-width="1.2" stroke-opacity="0.7" paint-order="stroke">p17</text>
+<text x="129.1" y="78.4" font-size="12" text-anchor="middle" dominant-baseline="hanging" stroke="#fff" stroke-width="1.2" stroke-opacity="0.7" paint-order="stroke">p24</text>
+<text x="169.0" y="78.4" font-size="12" text-anchor="middle" dominant-baseline="hanging" stroke="#fff" stroke-width="1.2" stroke-opacity="0.7" paint-order="stroke">p2</text>
+<text x="182.2" y="78.4" font-size="12" text-anchor="middle" dominant-baseline="hanging" stroke="#fff" stroke-width="1.2" stroke-opacity="0.7" paint-order="stroke">p7</text>
+<text x="189.4" y="111.1" font-size="12" text-anchor="end" dominant-baseline="central" stroke="#fff" stroke-width="1.2" stroke-opacity="0.7" paint-order="stroke">prot</text>
+<text x="194.3" y="78.4" font-size="12" text-anchor="middle" dominant-baseline="hanging" stroke="#fff" stroke-width="1.2" stroke-opacity="0.7" paint-order="stroke">p1</text>
+<text x="232.8" y="62.9" font-size="12" text-anchor="start" dominant-baseline="central" stroke="#fff" stroke-width="1.2" stroke-opacity="0.7" paint-order="stroke">p6</text>
+<text x="325.2" y="95.6" font-size="12" text-anchor="middle"  stroke="#fff" stroke-width="1.2" stroke-opacity="0.7" paint-order="stroke">p51 RT</text>
+<text x="411.4" y="95.6" font-size="12" text-anchor="middle"  stroke="#fff" stroke-width="1.2" stroke-opacity="0.7" paint-order="stroke">p15</text>
+<text x="521.3" y="111.1" font-size="12" text-anchor="start" dominant-baseline="central" stroke="#fff" stroke-width="1.2" stroke-opacity="0.7" paint-order="stroke">p31 int</text>
+<text x="577.9" y="62.9" font-size="12" text-anchor="start" dominant-baseline="central" stroke="#fff" stroke-width="1.2" stroke-opacity="0.7" paint-order="stroke">vif</text>
+<text x="585.9" y="95.6" font-size="12" text-anchor="middle"  stroke="#fff" stroke-width="1.2" stroke-opacity="0.7" paint-order="stroke">vpr</text>
+<text x="674.8" y="87.4" font-size="12" text-anchor="start" dominant-baseline="central" stroke="#fff" stroke-width="1.2" stroke-opacity="0.7" paint-order="stroke">vpu</text>
+<text x="765.7" y="95.6" font-size="12" text-anchor="middle"  stroke="#fff" stroke-width="1.2" stroke-opacity="0.7" paint-order="stroke">gp120</text>
+<text x="998.4" y="111.1" font-size="12" text-anchor="start" dominant-baseline="central" stroke="#fff" stroke-width="1.2" stroke-opacity="0.7" paint-order="stroke">gp41</text>
+<text x="997.2" y="62.9" font-size="12" text-anchor="end" dominant-baseline="central" stroke="#fff" stroke-width="1.2" stroke-opacity="0.7" paint-order="stroke">nef</text>
+<text x="36.0" y="62.9" font-size="10" fill="#888" text-anchor="end" dominant-baseline="central">F1</text>
+<text x="36.0" y="87.4" font-size="10" fill="#888" text-anchor="end" dominant-baseline="central">F2</text>
+<text x="36.0" y="111.1" font-size="10" fill="#888" text-anchor="end" dominant-baseline="central">F3</text>
+<text x="40" y="152" font-size="12" font-weight="bold" fill="#222">jpHMM</text>
+<defs><path id="f42e66204_1_s0" d="M40.1 162.8h0.3v20.2h-0.3z"/></defs>
+<use href="#f42e66204_1_s0" fill="#E8E8E8" fill-opacity="0.88"/>
+<use href="#f42e66204_1_s0" fill="url(#p-plus)"/>
+<path fill="#185FA5" fill-opacity="0.88" d="M40.5 162.8h52.4v20.2h-52.4zM92.9 162.8h72.3v20.2h-72.3zM165.2 162.8h7.6v20.2h-7.6zM172.8 162.8h18.7v20.2h-18.7zM191.5 162.8h5.5v20.2h-5.5zM197 162.8h0.2v20.2h-0.2zM191.4 211h5.8v20.2h-5.8zM236.7 211h20.6v20.2h-20.6zM257.3 211h135.7v20.2h-135.7zM393 211h36.8v20.2h-36.8zM429.8 211h89.5v20.2h-89.5zM654.5 211h222.5v20.2h-222.5zM877 211h119.4v20.2h-119.4zM513.7 162.8h62.3v20.2h-62.3zM569.5 211h32.8v20.2h-32.8zM629.3 187.3h43.6v20.2h-43.6zM999.2 162.8h80.7v20.2h-80.7zM600.4 187.3h24.8v20.2h-24.8zM945.1 162.8h10.5v20.2h-10.5zM614.8 211h10.4v20.2h-10.4zM945.1 187.3h36.5v20.2h-36.5z"/>
+<defs><path id="f42e66204_1_s2" d="M197.3 162.8h33.5v20.2h-33.5zM197.3 211h39.3v20.2h-39.3z"/></defs>
+<use href="#f42e66204_1_s2" fill="#BA7517" fill-opacity="0.88"/>
+<use href="#f42e66204_1_s2" fill="url(#p-hatch)"/>
+<path fill="none" stroke="#000" stroke-width="0.5" d="M40 162.8h52.9v20.2h-52.9zM92.9 162.8h72.3v20.2h-72.3zM165.2 162.8h7.6v20.2h-7.6zM172.8 162.8h18.7v20.2h-18.7zM191.5 162.8h5.5v20.2h-5.5zM197 162.8h33.8v20.2h-33.8zM191.4 211h65.9v20.2h-65.9zM257.3 211h135.7v20.2h-135.7zM393 211h36.8v20.2h-36.8zM429.8 211h89.5v20.2h-89.5zM654.5 211h222.5v20.2h-222.5zM877 211h119.4v20.2h-119.4zM513.7 162.8h62.3v20.2h-62.3zM569.5 211h32.8v20.2h-32.8zM629.3 187.3h43.6v20.2h-43.6zM999.2 162.8h80.7v20.2h-80.7zM600.4 187.3h24.8v20.2h-24.8zM945.1 162.8h10.5v20.2h-10.5zM614.8 211h10.4v20.2h-10.4zM945.1 187.3h36.5v20.2h-36.5z"/>
+<polyline points="612.8,187.3 612.8,184.8 950.4,184.8 950.4,183.0" fill="none" stroke="#000" stroke-width="0.6"/>
+<polyline points="620.0,211.0 620.0,209.2 963.4,209.2 963.4,207.4" fill="none" stroke="#000" stroke-width="0.6"/>
+<polyline points="66.5,183.0 66.5,188.0" fill="none" stroke="#000" stroke-width="0.6"/>
+<polyline points="129.1,183.0 129.1,188.0" fill="none" stroke="#000" stroke-width="0.6"/>
+<polyline points="169.0,183.0 169.0,188.0" fill="none" stroke="#000" stroke-width="0.6"/>
+<polyline points="182.2,183.0 182.2,188.0" fill="none" stroke="#000" stroke-width="0.6"/>
+<polyline points="194.3,183.0 194.3,188.0" fill="none" stroke="#000" stroke-width="0.6"/>
+<polyline points="325.2,211.0 325.2,206.0" fill="none" stroke="#000" stroke-width="0.6"/>
+<polyline points="411.4,211.0 411.4,206.0" fill="none" stroke="#000" stroke-width="0.6"/>
+<polyline points="585.9,211.0 585.9,206.0" fill="none" stroke="#000" stroke-width="0.6"/>
+<polyline points="765.7,211.0 765.7,206.0" fill="none" stroke="#000" stroke-width="0.6"/>
+<text x="820.6" y="181.2" font-size="12" text-anchor="middle"  stroke="#fff" stroke-width="1.2" stroke-opacity="0.7" paint-order="stroke">tat</text>
+<text x="831.3" y="205.6" font-size="12" text-anchor="middle"  stroke="#fff" stroke-width="1.2" stroke-opacity="0.7" paint-order="stroke">rev</text>
+<text x="66.5" y="188.4" font-size="12" text-anchor="middle" dominant-baseline="hanging" stroke="#fff" stroke-width="1.2" stroke-opacity="0.7" paint-order="stroke">p17</text>
+<text x="129.1" y="188.4" font-size="12" text-anchor="middle" dominant-baseline="hanging" stroke="#fff" stroke-width="1.2" stroke-opacity="0.7" paint-order="stroke">p24</text>
+<text x="169.0" y="188.4" font-size="12" text-anchor="middle" dominant-baseline="hanging" stroke="#fff" stroke-width="1.2" stroke-opacity="0.7" paint-order="stroke">p2</text>
+<text x="182.2" y="188.4" font-size="12" text-anchor="middle" dominant-baseline="hanging" stroke="#fff" stroke-width="1.2" stroke-opacity="0.7" paint-order="stroke">p7</text>
+<text x="189.4" y="221.1" font-size="12" text-anchor="end" dominant-baseline="central" stroke="#fff" stroke-width="1.2" stroke-opacity="0.7" paint-order="stroke">prot</text>
+<text x="194.3" y="188.4" font-size="12" text-anchor="middle" dominant-baseline="hanging" stroke="#fff" stroke-width="1.2" stroke-opacity="0.7" paint-order="stroke">p1</text>
+<text x="232.8" y="172.9" font-size="12" text-anchor="start" dominant-baseline="central" stroke="#fff" stroke-width="1.2" stroke-opacity="0.7" paint-order="stroke">p6</text>
+<text x="325.2" y="205.6" font-size="12" text-anchor="middle"  stroke="#fff" stroke-width="1.2" stroke-opacity="0.7" paint-order="stroke">p51 RT</text>
+<text x="411.4" y="205.6" font-size="12" text-anchor="middle"  stroke="#fff" stroke-width="1.2" stroke-opacity="0.7" paint-order="stroke">p15</text>
+<text x="521.3" y="221.1" font-size="12" text-anchor="start" dominant-baseline="central" stroke="#fff" stroke-width="1.2" stroke-opacity="0.7" paint-order="stroke">p31 int</text>
+<text x="577.9" y="172.9" font-size="12" text-anchor="start" dominant-baseline="central" stroke="#fff" stroke-width="1.2" stroke-opacity="0.7" paint-order="stroke">vif</text>
+<text x="585.9" y="205.6" font-size="12" text-anchor="middle"  stroke="#fff" stroke-width="1.2" stroke-opacity="0.7" paint-order="stroke">vpr</text>
+<text x="674.8" y="197.4" font-size="12" text-anchor="start" dominant-baseline="central" stroke="#fff" stroke-width="1.2" stroke-opacity="0.7" paint-order="stroke">vpu</text>
+<text x="765.7" y="205.6" font-size="12" text-anchor="middle"  stroke="#fff" stroke-width="1.2" stroke-opacity="0.7" paint-order="stroke">gp120</text>
+<text x="998.4" y="221.1" font-size="12" text-anchor="start" dominant-baseline="central" stroke="#fff" stroke-width="1.2" stroke-opacity="0.7" paint-order="stroke">gp41</text>
+<text x="997.2" y="172.9" font-size="12" text-anchor="end" dominant-baseline="central" stroke="#fff" stroke-width="1.2" stroke-opacity="0.7" paint-order="stroke">nef</text>
+<text x="36.0" y="172.9" font-size="10" fill="#888" text-anchor="end" dominant-baseline="central">F1</text>
+<text x="36.0" y="197.4" font-size="10" fill="#888" text-anchor="end" dominant-baseline="central">F2</text>
+<text x="36.0" y="221.1" font-size="10" fill="#888" text-anchor="end" dominant-baseline="central">F3</text>
+<line x1="40" x2="1080" y1="238" y2="238" stroke="#000" stroke-width="0.6"/>
+<line x1="40.0" x2="40.0" y1="238" y2="241" stroke="#000" stroke-width="0.6"/>
+<text x="40.0" y="254" font-size="11" text-anchor="middle">0</text>
+<line x1="144.0" x2="144.0" y1="238" y2="241" stroke="#000" stroke-width="0.6"/>
+<text x="144.0" y="254" font-size="11" text-anchor="middle">1024</text>
+<line x1="248.0" x2="248.0" y1="238" y2="241" stroke="#000" stroke-width="0.6"/>
+<text x="248.0" y="254" font-size="11" text-anchor="middle">2048</text>
+<line x1="352.0" x2="352.0" y1="238" y2="241" stroke="#000" stroke-width="0.6"/>
+<text x="352.0" y="254" font-size="11" text-anchor="middle">3072</text>
+<line x1="456.0" x2="456.0" y1="238" y2="241" stroke="#000" stroke-width="0.6"/>
+<text x="456.0" y="254" font-size="11" text-anchor="middle">4096</text>
+<line x1="560.0" x2="560.0" y1="238" y2="241" stroke="#000" stroke-width="0.6"/>
+<text x="560.0" y="254" font-size="11" text-anchor="middle">5120</text>
+<line x1="664.0" x2="664.0" y1="238" y2="241" stroke="#000" stroke-width="0.6"/>
+<text x="664.0" y="254" font-size="11" text-anchor="middle">6144</text>
+<line x1="768.0" x2="768.0" y1="238" y2="241" stroke="#000" stroke-width="0.6"/>
+<text x="768.0" y="254" font-size="11" text-anchor="middle">7168</text>
+<line x1="872.0" x2="872.0" y1="238" y2="241" stroke="#000" stroke-width="0.6"/>
+<text x="872.0" y="254" font-size="11" text-anchor="middle">8192</text>
+<line x1="976.0" x2="976.0" y1="238" y2="241" stroke="#000" stroke-width="0.6"/>
+<text x="976.0" y="254" font-size="11" text-anchor="middle">9216</text>
+<line x1="1080.0" x2="1080.0" y1="238" y2="241" stroke="#000" stroke-width="0.6"/>
+<text x="1080.0" y="254" font-size="11" text-anchor="middle">10240</text>
+<rect x="40.0" y="267" width="11" height="11" fill="#185FA5" stroke="#555" stroke-width="0.4"/>
+<text x="54.0" y="277" font-size="11">A1</text>
+<rect x="78.2" y="267" width="11" height="11" fill="#BA7517" stroke="#555" stroke-width="0.4"/>
+<rect x="78.2" y="267" width="11" height="11" fill="url(#p-hatch)"/>
+<text x="92.2" y="277" font-size="11">D</text>
+<rect x="109.8" y="267" width="11" height="11" fill="#E8E8E8" stroke="#555" stroke-width="0.4"/>
+<rect x="109.8" y="267" width="11" height="11" fill="url(#p-plus)"/>
+<text x="123.8" y="277" font-size="11">5&#x27;LTR</text>
+</svg>

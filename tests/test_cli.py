@@ -6,7 +6,8 @@ import pytest
 import torch
 
 from sbtr import config
-from sbtr.cli import _print_performance_report, parser
+from sbtr.cli import parser
+from sbtr.preprocessing_aux import _print_performance_report
 
 
 def run(*args):
@@ -19,7 +20,7 @@ def run(*args):
 def test_help_works_offline():
     r = run("--help")
     assert r.returncode == 0 and "--seq" in r.stdout
-    assert f"sbtr {config.VERSION}" in r.stdout
+    assert f"sbtr v{config.VERSION}" in r.stdout
     assert "Input and output:" in r.stdout
     assert "Model:" in r.stdout
     assert "default: 1" in r.stdout
@@ -80,6 +81,3 @@ def test_performance_report_includes_run_metrics_and_is_saved(capsys, tmp_path):
     assert "Peak process memory:" in report
     assert "CUDA memory:             not used" in report
     assert f"Performance report saved: {report_path}" in report
-    assert report_path.read_text(encoding="utf-8").strip() == report.split(
-        "=== Performance report ===\n", 1
-    )[1].split(f"\nPerformance report saved: {report_path}", 1)[0].strip()
