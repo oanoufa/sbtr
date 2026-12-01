@@ -8,12 +8,12 @@ import pytest
 from sbtr import cli
 
 EXAMPLE = Path(__file__).parent / "data" / "blind_example.fasta"
-MODEL = os.environ.get("SBTR_TEST_MODEL")          # local model dir
-BACKBONE = os.environ.get("SBTR_TEST_BACKBONE")    # local backbone dir
+MODEL = os.environ.get("SBTR_MODEL_DIR")          # local model dir
+BACKBONE = os.environ.get("SBTR_BACKBONE_DIR")    # local backbone dir
 
 pytestmark = pytest.mark.skipif(
-    not (EXAMPLE.exists() and MODEL and shutil.which("mafft")),
-    reason="needs tests/data/blind_example.fasta, SBTR_TEST_MODEL and mafft on PATH",
+    not (EXAMPLE.exists() and MODEL and BACKBONE and shutil.which("mafft")),
+    reason="needs tests/data/blind_example.fasta, SBTR_MODEL_DIR, SBTR_BACKBONE_DIR and mafft on PATH",
 )
 
 COLUMNS = ["sample_name", "composition", "active_positions", "dominant_subtype",
