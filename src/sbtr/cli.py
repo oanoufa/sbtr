@@ -637,16 +637,16 @@ def main(argv=None):
             "\n"
         )
         f.writelines(results_buffer)
+    print(f"\nResults CSV saved: {result_csv_path}", flush=True)
 
 
     if 'r' in wto:
+        print(f"Regions CSV saved: {regions_dealigned_csv_path}", flush=True)
         regions_dealigned_csv_path = out_dir / f"regions_dealigned_{tag}.csv"
         with open(regions_dealigned_csv_path, 'w') as f:
             f.write("sample_name,start,end,subtype,length\n")
             f.writelines(regions_buffer)
 
-    print(f"\nResults CSV saved: {result_csv_path}", flush=True)
-    print(f"Regions CSV saved: {regions_dealigned_csv_path}", flush=True)
 
 
     # Global result on the set of sequences given
