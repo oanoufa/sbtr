@@ -798,3 +798,247 @@ def decode_sample(decoder, sample_name, preds_slice, is_real, hxb2_to_ata, compa
     return decoder.query(sample_name=sample_name, probs=probs,
                          compactmapout_entry=list(compactmapout_entry),
                          hxb2_to_ata=hxb2_to_ata, query_mask=is_real)
+
+
+
+def _is_hxb2(rec_id: str) -> bool:
+    HXB2_ACC = config.HXB2_ACC
+    return rec_id == HXB2_ACC or HXB2_ACC in re.split(r"[.|_]", rec_id)
+
+def _preview(items: List[str], n: int = 10) -> str:
+    return ", ".join(items[:n]) + (f", ... (+{len(items) - n} more)" if len(items) > n else "")
+
+def _print_performance_report(
+    step_times: Dict[str, float],
+    device,
+    total_seconds: float,
+    num_sequences: int,
+    report_path: Path,
+) -> None:
+    """Print and save pipeline timings and peak host/GPU memory usage."""
+    import torch
+
+    lines = ["=== Performance report ==="]
+    lines.append(f"Number of sequences:     {num_sequences}")
+    lines.append(f"Total runtime:            {total_seconds:.2f} s")
+    if num_sequences:
+        seconds_per_sequence = total_seconds / num_sequences
+        lines.append(
+            f"Time per sequence:        {seconds_per_sequence:.4f} s "
+            f"({seconds_per_sequence * 1000:.2f} ms)"
+        )
+    else:
+        lines.append("Time per sequence:        unavailable (no sequences)")
+
+    for step in ("Alignment (MAFFT)", "Forward pass", "Decoder"):
+        elapsed = step_times.get(step)
+        value = f"{elapsed:.2f} s" if elapsed is not None else "not run"
+        lines.append(f"{step:24} {value}")
+
+    try:
+        import resource
+    except ImportError:
+        resource = None
+
+    if resource is None:
+        lines.append("Peak process memory:     unavailable")
+    else:
+        peak_rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        peak_rss_mb = peak_rss / (1024 ** 2 if sys.platform == "darwin" else 1024)
+        lines.append(f"Peak process memory:     {peak_rss_mb:.1f} MiB (RSS)")
+
+    if device.type == "cuda":
+        torch.cuda.synchronize(device)
+        allocated_mb = torch.cuda.memory_allocated(device) / (1024 ** 2)
+        peak_allocated_mb = torch.cuda.max_memory_allocated(device) / (1024 ** 2)
+        peak_reserved_mb = torch.cuda.max_memory_reserved(device) / (1024 ** 2)
+        lines.append(f"CUDA memory allocated:   {allocated_mb:.1f} MiB (current)")
+        lines.append(f"CUDA memory allocated:   {peak_allocated_mb:.1f} MiB (peak)")
+        lines.append(f"CUDA memory reserved:    {peak_reserved_mb:.1f} MiB (peak)")
+    else:
+        lines.append("CUDA memory:             not used")
+
+    report = "\n".join(lines)
+    print(f"\n{report}", flush=True)
+    report_path.write_text(f"{report}\n", encoding="utf-8")
+    print(f"Performance report saved: {report_path}", flush=True)
+
+def sanitize_ids(records: List, reference_ids: Set[str], mapping_path: Path = None) -> None:
+    """Replace problematic characters by '.', and make IDs unique (also w.r.t. reference IDs)."""
+    taken = {i.lower() for i in reference_ids}
+    mapping = []
+    _BAD_ID_CHARS = re.compile(r"[^A-Za-z0-9._+\-]")
+    for n, rec in enumerate(records, start=1):
+        orig = rec.id
+        new = _BAD_ID_CHARS.sub(".", orig) or f"seq{n}"
+        base, k = new, 1
+        while new.lower() in taken:      # duplicate or collision with a reference ID
+            k += 1
+            new = f"{base}_{k}"
+        taken.add(new.lower())
+        if new != orig:
+            mapping.append((orig, new))
+            rec.id = new
+
+    if mapping:
+        print(f"  [warn] {len(mapping)} sequence ID(s) renamed (special characters, duplicates "
+              f"or clash with reference IDs): {_preview([f'{o} -> {n}' for o, n in mapping], 5)}",
+              flush=True)
+    if mapping_path is not None:
+        pd.DataFrame(mapping, columns=["original_id", "new_id"]).to_csv(mapping_path, index=False)
+        if mapping:
+            print(f"  ID mapping saved: {mapping_path}", flush=True)
+
+def check_inputs(
+    records: List,
+    reference_ids: Set[str],
+    id_mapping_path: Path = None,
+    skipped_path: Path = None,
+    ) -> List:
+    """Sanitize IDs, convert RNA to DNA, and drop invalid sequences
+    (non-nucleotide characters, too long, too few informative bp).
+    Returns the kept records; exits only if none remain."""
+
+    VALID_NT = set("ACGTRYKMSWBDHVN")  # IUPAC DNA
+    MAX_SEQ_LEN         = config.MAX_SEQ_LEN
+    MIN_INFORMATIVE_BP  = config.MIN_INFORMATIVE_BP
+    MAX_N_FRACTION      = config.MAX_N_FRACTION
+
+    sanitize_ids(records, reference_ids, id_mapping_path)
+    kept, skipped, high_n = [], [], []
+    n_rna = 0
+    for rec in records:
+        seq = str(rec.seq)
+        if "U" in seq:
+            seq = seq.replace("U", "T")
+            rec.seq = Seq(seq)
+            n_rna += 1
+
+        n_count = seq.count("N")
+        informative = len(seq) - n_count
+        invalid = set(seq) - VALID_NT
+
+        if invalid:
+            skipped.append((rec.id, f"non-nucleotide characters: {''.join(sorted(invalid))}"))
+        elif len(seq) > MAX_SEQ_LEN:
+            skipped.append((rec.id, f"longer than {MAX_SEQ_LEN} bp after dealigning ({len(seq)} bp)"))
+        elif informative < MIN_INFORMATIVE_BP:
+            skipped.append((rec.id, f"fewer than {MIN_INFORMATIVE_BP} informative bp ({informative} bp)"))
+        else:
+            if n_count / len(seq) > MAX_N_FRACTION:
+                high_n.append(f"{rec.id} ({n_count / len(seq):.0%} N)")
+            kept.append(rec)
+
+    if n_rna:
+        print(f"  [info] RNA detected (U) in {n_rna} sequence(s): converting to DNA (U -> T).", flush=True)
+    if high_n:
+        print(f"  [warn] {len(high_n)} sequence(s) with > {MAX_N_FRACTION:.0%} N (kept): {_preview(high_n)}", flush=True)
+    if skipped:
+        print(f"  [warn] {len(skipped)} sequence(s) skipped: "
+              f"{_preview([f'{i} ({r})' for i, r in skipped], 5)}", flush=True)
+    if skipped_path is not None:
+        pd.DataFrame(skipped, columns=["sequence_name", "reason"]).to_csv(skipped_path, index=False)
+        if skipped:
+            print(f"  Skipped sequences saved: {skipped_path}", flush=True)
+
+    if not kept:
+        sys.exit("ERROR: no valid query sequences remain after input checks.")
+    return kept
+
+
+def global_results(
+    df, 
+    summary_json_path,
+    ) -> None:
+
+    def parse_decision(d):
+        parts = d.split('.')
+        kind = parts[0]                                   # pure | recombinant
+        full_or_partial = parts[2] if len(parts) > 2 else None  # full | partial
+        status = parts[3] if len(parts) > 3 else None      # like | assigned | unassigned
+        crf = parts[4] if len(parts) > 4 else None         # e.g. 24_BG, or 51_01B+179_12B+...
+        return kind, full_or_partial, status, crf
+
+    df[['kind', 'full_or_partial', 'status', 'crf_raw']] = df['final_decision'].apply(
+        lambda d: pd.Series(parse_decision(d))
+    )
+    df['crf_raw'] = df['crf_raw'].astype('string')
+    # For assigned recombinants, crf_raw is a single CRF name; keep as-is.
+    # For pure "like" calls, crf_raw is a "+"-joined list of nearest refs, not a CRF assignment.
+    df['crf_assigned'] = df['crf_raw'].where(df['status'] == 'assigned')
+    df['crf_like']     = df['crf_raw'].where(df['status'] == 'like')
+
+    n = len(df)
+    composition_counts = df['composition'].value_counts()
+    dominant_counts = df['dominant_subtype'].value_counts()
+    kind_counts = df['kind'].value_counts()
+    full_or_partial_counts = df['full_or_partial'].value_counts()
+    status_counts = df.loc[df['kind'] == 'recombinant', 'status'].value_counts()
+    crf_assigned_counts = df['crf_assigned'].value_counts()
+    ref_best_counts = df['ref_best_crf'].value_counts()
+    crf_assigned_size = df['crf_assigned'].count()
+    crf_like_size = df['crf_like'].count()
+
+    # Combined: assigned CRF (single value) + "like" pure calls (may list several nearest refs)
+    like_mask = df['status'] == 'like'
+    like_exploded = (
+        df.loc[like_mask, 'crf_raw']
+        .dropna()
+        .str.split('+')
+        .explode()
+    )
+    combined_series = pd.concat([
+        df.loc[df['status'] == 'assigned', 'crf_raw'].dropna(),
+        like_exploded,
+    ])
+
+    crf_combined_size = len(combined_series)
+    crf_counts_combined = combined_series.value_counts()
+
+    summary = {
+        "n_sequences": n,
+        "composition_prevalence": (composition_counts / n).round(4).to_dict(),
+        "dominant_subtype_prevalence": (dominant_counts / n).round(4).to_dict(),
+        "pure_vs_recombinant": (kind_counts / n).round(4).to_dict(),
+        "full_vs_partial": (full_or_partial_counts / n).round(4).to_dict(),
+        "recombinant_assigned_vs_unassigned": (
+            (status_counts / status_counts.sum()).round(4).to_dict()
+            if status_counts.sum() > 0 else {}
+        ),
+        "crf_prevalence_among_assigned": (
+            (crf_assigned_counts / crf_assigned_size).round(4).to_dict()
+            if crf_assigned_size > 0 else {}
+        ),
+        "crf_prevalence_among_like_and_assigned": (
+            (crf_counts_combined / crf_combined_size).round(4).to_dict()
+            if crf_combined_size > 0 else {}
+        ),
+        "dominant_fraction_stats": df['dominant_fraction'].describe()[
+            ['mean', 'std', 'min', '50%', 'max']
+        ].round(4).to_dict(),
+        "low_confidence_fraction": round((df['dominant_fraction'] < 0.5).mean(), 4),
+        "repeated_best_ref": {
+            k: int(v) for k, v in ref_best_counts.items() if v > 1
+        },
+    }
+
+    # Restrict CRF prevalence and repeated_best_ref to a top 5 only for printing, robust to small sample sizes.
+    crf_prevalence_top5 = dict(list(summary["crf_prevalence_among_assigned"].items())[:5])
+    repeated_best_ref_top5 = dict(list(summary["repeated_best_ref"].items())[:5])
+
+    print("\n=== Global summary ===")
+    print(f"N sequences:              {n}")
+    print(f"Pure / recombinant:       {summary['pure_vs_recombinant']}")
+    print(f"Full / partial:           {summary['full_vs_partial']}")
+    print(f"Top compositions:         {composition_counts.head(5).to_dict()}")
+    print(f"Top dominant subtypes:    {dominant_counts.head(5).to_dict()}")
+    print(f"Top 5 CRF prevalence (assigned):{crf_prevalence_top5}")
+    print(f"Recombinant assigned/like/unassigned: {summary['recombinant_assigned_vs_unassigned']}")
+    print(f"Low-confidence fraction (<0.5):  {summary['low_confidence_fraction']}")
+    if summary['repeated_best_ref']:
+        print(f"Top 5 repeated best_ref hits:   {repeated_best_ref_top5}")
+
+    import json
+    with open(summary_json_path, 'w') as f:
+        json.dump(summary, f, indent=2)
+    print(f"Summary JSON saved: {summary_json_path}", flush=True)

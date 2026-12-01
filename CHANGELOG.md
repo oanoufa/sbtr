@@ -8,10 +8,11 @@
 - The reference FASTA is decompressed into a per-run temporary directory; the install directory is never written to.
 - Reference data is resolved relative to the package and shipped as package data.
 - Dependencies trimmed to what inference imports; training and preprocessing libraries moved to the optional extras `train` and `preprocessing`.
-- Now using the latest release of Nucleotide Transformer v3 (InstaDeepAI/NTv3_pretrained).
+- Updated the backbone to the latest release of Nucleotide Transformer v3 (InstaDeepAI/NTv3_pretrained).
 ### Added
 - `--model`, `--revision`, `--backbone` (Hub or local model, offline use), `--version`, and `sbtr-fetch-model` to download files once for offline runs.
 - Model and backbone revisions are pinned.
+- New output: performance report `performance_<tag>.txt` with timing and memory usage.
 ### Fixed
 - Missing `AlignIO` import for PHYLIP, NEXUS and CLUSTAL inputs (#5).
 - No CUDA autocast or `pin_memory` warnings when running on CPU.

@@ -10,6 +10,7 @@ from Bio.Seq import Seq
 import os
 import atexit
 import sys
+import time
 import tempfile
 from torch.utils.data import DataLoader
 from transformers import AutoTokenizer
@@ -23,7 +24,7 @@ import shutil
 
 from sbtr import config
 from sbtr.dataset_class import HIVSequenceDataset
-from sbtr.preprocessing_aux import run_mafft_addfragments, load_reference_ids, dealign_to_records, parse_compactmapout, decode_sample
+from sbtr.preprocessing_aux import run_mafft_addfragments, load_reference_ids, dealign_to_records, parse_compactmapout, decode_sample, _print_performance_report, check_inputs, _is_hxb2, global_results
 from sbtr.model_class import HFModelForHIVSubtyping
 from sbtr.decoder_class import CRFReferenceDecoder
 
@@ -33,27 +34,58 @@ MODEL_CONFIG        = config.MODEL_CONFIG
 ATA_LEN             = config.ATA_LEN
 MAX_LENGTH          = config.SEQ_LEN_AFTER_PAD
 PAD_MULTIPLE_OF     = config.PAD_LEN
-HXB2_ACC            = config.HXB2_ACC
-MAX_SEQ_LEN         = config.MAX_SEQ_LEN
-MIN_INFORMATIVE_BP  = config.MIN_INFORMATIVE_BP
-MAX_N_FRACTION      = config.MAX_N_FRACTION
 PROB_ZERO_THRESHOLD = config.PROB_ZERO_THRESHOLD
 
 import argparse
 
+WTO_FLAGS = frozenset("flrpmtac")
+
+
+class DefaultsRawTextHelpFormatter(
+    argparse.ArgumentDefaultsHelpFormatter,
+    argparse.RawTextHelpFormatter,
+):
+    pass
+
+
+def _positive_int(value: str) -> int:
+    try:
+        parsed = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"expected a positive integer, got {value!r}") from exc
+    if parsed <= 0:
+        raise argparse.ArgumentTypeError(f"expected a positive integer, got {value!r}")
+    return parsed
+
+
+def _validate_wto(value: str) -> str:
+    unknown = sorted(set(value) - WTO_FLAGS)
+    if unknown:
+        raise argparse.ArgumentTypeError(
+            f"unknown output flag(s) {''.join(unknown)!r}; choose from {''.join(sorted(WTO_FLAGS))}"
+        )
+    return value
+
+
 parser = argparse.ArgumentParser(
-    description="sbtr: A novel HIV-1 fine-grain subtyping tool leveraging genomic language models.\n\n"
-    "Infers HIV-1 subtype per position from a set of sequences by dealigning, aligning\n"
-    "to the HIV-1 reference via MAFFT, running through the language model, and comparing\n"
-    "against a bank of CRF reference sequences.\n\n"
-    "Outputs generated:\n"
-    "  • results_tag.csv (always)\n"
-    "  • summary_tag.json (always)\n"
-    "  • Optional outputs via --wto: regions CSV, prediction figures, raw predictions, or attention masks.",
-    formatter_class=argparse.RawTextHelpFormatter,
+    prog="sbtr",
+    description=f"""sbtr {config.MODEL_REVISION} - HIV-1 fine-grain subtyping with genomic language models.
+
+Infers HIV-1 subtype per position by aligning query sequences to the HIV-1 reference,
+running the language model, and comparing predictions against CRF reference sequences.
+
+Always writes results_<tag>.csv and summary_<tag>.json to the output directory.""",
+    epilog="""Authors: Olivier Anoufa, Anna Zhukova, Luc Blassel
+Affiliation: Institut Pasteur, IBENS, Sorbonne Université, Paris, France.
+
+Examples:
+  sbtr --seq sequences.fasta
+  sbtr --seq sequences.fasta --out-dir ./output --tag my_run --cpu 4 --gpu --batch-size 16 --wto lrt""",
+    formatter_class=DefaultsRawTextHelpFormatter,
 )
 
-parser.add_argument(
+input_group = parser.add_argument_group("Input and output")
+input_group.add_argument(
     "--seq",
     type=str,
     required=True,
@@ -63,173 +95,98 @@ parser.add_argument(
         "Will be dealigned and re-aligned internally."
     ),
 )
-parser.add_argument(
-    "--mafft_bin",
+input_group.add_argument(
+    "--mafft-bin", "--mafft_bin",
+    dest="mafft_bin",
     type=str,
     default="mafft",
-    help='Path to the MAFFT executable (default: "mafft", assumes on PATH).',
+    help="Path to the MAFFT executable.",
 )
-parser.add_argument(
+input_group.add_argument(
     "--tag",
     type=str,
     default="sbtr",
-    help="Text appended to all output file names (default: 'sbtr').",
+    help="Text appended to all output file names.",
 )
-parser.add_argument(
-    "--out_dir",
+input_group.add_argument(
+    "--out-dir", "--out_dir",
+    dest="out_dir",
     type=str,
     default="./sbtr_output",
-    help="Output directory path (default: ./sbtr_output).",
+    help="Output directory path.",
 )
 
-parser.add_argument(
+model_group = parser.add_argument_group("Model")
+model_group.add_argument(
     "--model",
     type=str,
     default=MODEL_CONFIG["model_name"],
-    help="Hugging Face model id or path to a local model directory "
-         f"(default: {MODEL_CONFIG['model_name']}).",
+    help="Hugging Face model ID or path to a local model directory.",
 )
-parser.add_argument(
+model_group.add_argument(
     "--backbone",
     type=str,
     default=None,
     help="Local directory with the backbone config and code (overrides the Hub backbone "
          "named in the model's config.json). Use it for offline runs without a token.",
 )
-
-parser.add_argument(
+model_group.add_argument(
     "--revision",
     type=str,
     default=config.MODEL_REVISION,
-    help="Hub revision (tag or commit SHA) of --model; ignored for a local directory "
-         f"(default: {config.MODEL_REVISION}).",
-)
-parser.add_argument(
-    "--version", action="version",
-    version=f"sbtr {config.VERSION} (model {config.MODEL_CONFIG['model_name']}@{config.MODEL_REVISION})",
+    help="Hub revision (tag or commit SHA) of --model; ignored for a local directory.",
 )
 
-parser.add_argument(
+runtime_group = parser.add_argument_group("Runtime")
+runtime_group.add_argument(
     "--gpu", action="store_true", help="Enable CUDA GPU acceleration if available."
 )
-parser.add_argument(
-    "--num_cpu",
-    type=int,
+runtime_group.add_argument(
+    "--num-cpu", "--num_cpu",
+    dest="num_cpu",
+    type=_positive_int,
     default=1,
-    help="Number of CPUs for concurrent processing (default: 1).",
+    help="Number of CPUs for concurrent processing.",
 )
-parser.add_argument(
-    "--batch_size",
-    type=int,
+runtime_group.add_argument(
+    "--batch-size", "--batch_size",
+    dest="batch_size",
+    type=_positive_int,
     default=1,
-    help="Batch size for forward pass (default: 1, increase if GPU and/or several CPUs).",
+    help="Batch size for the model forward pass.",
 )
-
-parser.add_argument(
-    "--no_decoder",
+runtime_group.add_argument(
+    "--no-decoder", "--no_decoder",
+    dest="no_decoder",
     action="store_true",
-    help="Stop after the model forward pass: save predictions, is_real masks and names; skip CRF decoding.",
+    help="Stop after the model forward pass and skip CRF decoding.",
 )
-parser.add_argument(
+
+output_group = parser.add_argument_group("Optional outputs")
+output_group.add_argument(
     "--wto",
-    type=str,
+    type=_validate_wto,
     default="",
-    help="""Flags determining extra output files. Combine letters in any order:
-  f: Output png prediction figures per sequence (increases runtime)
-  l: Output light svg prediction figures
-  r: Output regions CSV with (start, end, subtype)
-  p: Output raw .npy file of predictions
-  m: Output attention masks
-  a: Output the MAFFT alignment fed to the model (query sequences only, reference removed)
-  c: Output the MAFFT compact mapout file""",
+    metavar="FLAGS",
+    help="""Concatenated output flags:
+  f  Detailed per-sequence PNG figures (increases runtime)
+  l  Lightweight per-sequence SVG figures
+  r  Regions CSV
+  p  Raw predictions NumPy file
+  m  Attention masks NumPy file
+  t  Print and save timing and memory report
+  a  Query alignment FASTA
+  c  MAFFT compact mapout file""",
 )
 
-
-VALID_NT = set("ACGTRYKMSWBDHVN")  # IUPAC DNA
-_BAD_ID_CHARS = re.compile(r"[^A-Za-z0-9._+\-]")
-
-def _is_hxb2(rec_id: str) -> bool:
-    return rec_id == HXB2_ACC or HXB2_ACC in re.split(r"[.|_]", rec_id)
-
-def _preview(items: List[str], n: int = 10) -> str:
-    return ", ".join(items[:n]) + (f", ... (+{len(items) - n} more)" if len(items) > n else "")
-
-def sanitize_ids(records: List, reference_ids: Set[str], mapping_path: Path = None) -> None:
-    """Replace problematic characters by '.', and make IDs unique (also w.r.t. reference IDs)."""
-    taken = {i.lower() for i in reference_ids}
-    mapping = []
-    for n, rec in enumerate(records, start=1):
-        orig = rec.id
-        new = _BAD_ID_CHARS.sub(".", orig) or f"seq{n}"
-        base, k = new, 1
-        while new.lower() in taken:      # duplicate or collision with a reference ID
-            k += 1
-            new = f"{base}_{k}"
-        taken.add(new.lower())
-        if new != orig:
-            mapping.append((orig, new))
-            rec.id = new
-
-    if mapping:
-        print(f"  [warn] {len(mapping)} sequence ID(s) renamed (special characters, duplicates "
-              f"or clash with reference IDs): {_preview([f'{o} -> {n}' for o, n in mapping], 5)}",
-              flush=True)
-    if mapping_path is not None:
-        pd.DataFrame(mapping, columns=["original_id", "new_id"]).to_csv(mapping_path, index=False)
-        if mapping:
-            print(f"  ID mapping saved: {mapping_path}", flush=True)
-
-def check_inputs(
-    records: List,
-    reference_ids: Set[str],
-    id_mapping_path: Path = None,
-    skipped_path: Path = None,
-    ) -> List:
-    """Sanitize IDs, convert RNA to DNA, and drop invalid sequences
-    (non-nucleotide characters, too long, too few informative bp).
-    Returns the kept records; exits only if none remain."""
-    sanitize_ids(records, reference_ids, id_mapping_path)
-
-    kept, skipped, high_n = [], [], []
-    n_rna = 0
-    for rec in records:
-        seq = str(rec.seq)
-        if "U" in seq:
-            seq = seq.replace("U", "T")
-            rec.seq = Seq(seq)
-            n_rna += 1
-
-        n_count = seq.count("N")
-        informative = len(seq) - n_count
-        invalid = set(seq) - VALID_NT
-
-        if invalid:
-            skipped.append((rec.id, f"non-nucleotide characters: {''.join(sorted(invalid))}"))
-        elif len(seq) > MAX_SEQ_LEN:
-            skipped.append((rec.id, f"longer than {MAX_SEQ_LEN} bp after dealigning ({len(seq)} bp)"))
-        elif informative < MIN_INFORMATIVE_BP:
-            skipped.append((rec.id, f"fewer than {MIN_INFORMATIVE_BP} informative bp ({informative} bp)"))
-        else:
-            if n_count / len(seq) > MAX_N_FRACTION:
-                high_n.append(f"{rec.id} ({n_count / len(seq):.0%} N)")
-            kept.append(rec)
-
-    if n_rna:
-        print(f"  [info] RNA detected (U) in {n_rna} sequence(s): converting to DNA (U -> T).", flush=True)
-    if high_n:
-        print(f"  [warn] {len(high_n)} sequence(s) with > {MAX_N_FRACTION:.0%} N (kept): {_preview(high_n)}", flush=True)
-    if skipped:
-        print(f"  [warn] {len(skipped)} sequence(s) skipped: "
-              f"{_preview([f'{i} ({r})' for i, r in skipped], 5)}", flush=True)
-    if skipped_path is not None:
-        pd.DataFrame(skipped, columns=["sequence_name", "reason"]).to_csv(skipped_path, index=False)
-        if skipped:
-            print(f"  Skipped sequences saved: {skipped_path}", flush=True)
-
-    if not kept:
-        sys.exit("ERROR: no valid query sequences remain after input checks.")
-    return kept
-
+info_group = parser.add_argument_group("Information")
+info_group.add_argument(
+    "--version", action="version",
+    version=(
+        f"%(prog)s {config.VERSION} "
+        f"(default model {MODEL_CONFIG['model_name']}@{config.MODEL_REVISION})"
+    ),
+)
 
 # Worker function to run in parallel on CPU worker processes
 def process_single_sample_worker(
@@ -307,102 +264,10 @@ def process_single_sample_worker(
     return result_line, region_lines
 
 
-def global_results(
-    df, 
-    summary_json_path,
-    ) -> None:
-
-    def parse_decision(d):
-        parts = d.split('.')
-        kind = parts[0]                                   # pure | recombinant
-        full_or_partial = parts[2] if len(parts) > 2 else None  # full | partial
-        status = parts[3] if len(parts) > 3 else None      # like | assigned | unassigned
-        crf = parts[4] if len(parts) > 4 else None         # e.g. 24_BG, or 51_01B+179_12B+...
-        return kind, full_or_partial, status, crf
-
-    df[['kind', 'full_or_partial', 'status', 'crf_raw']] = df['final_decision'].apply(
-        lambda d: pd.Series(parse_decision(d))
-    )
-    df['crf_raw'] = df['crf_raw'].astype('string')
-    # For assigned recombinants, crf_raw is a single CRF name; keep as-is.
-    # For pure "like" calls, crf_raw is a "+"-joined list of nearest refs, not a CRF assignment.
-    df['crf_assigned'] = df['crf_raw'].where(df['status'] == 'assigned')
-    df['crf_like']     = df['crf_raw'].where(df['status'] == 'like')
-
-    n = len(df)
-    composition_counts = df['composition'].value_counts()
-    dominant_counts = df['dominant_subtype'].value_counts()
-    kind_counts = df['kind'].value_counts()
-    full_or_partial_counts = df['full_or_partial'].value_counts()
-    status_counts = df.loc[df['kind'] == 'recombinant', 'status'].value_counts()
-    crf_assigned_counts = df['crf_assigned'].value_counts()
-    ref_best_counts = df['ref_best_crf'].value_counts()
-    crf_assigned_size = df['crf_assigned'].count()
-    crf_like_size = df['crf_like'].count()
-
-    # Combined: assigned CRF (single value) + "like" pure calls (may list several nearest refs)
-    like_mask = df['status'] == 'like'
-    like_exploded = (
-        df.loc[like_mask, 'crf_raw']
-        .dropna()
-        .str.split('+')
-        .explode()
-    )
-    combined_series = pd.concat([
-        df.loc[df['status'] == 'assigned', 'crf_raw'].dropna(),
-        like_exploded,
-    ])
-
-    crf_combined_size = len(combined_series)
-    crf_counts_combined = combined_series.value_counts()
-
-    summary = {
-        "n_sequences": n,
-        "composition_prevalence": (composition_counts / n).round(4).to_dict(),
-        "dominant_subtype_prevalence": (dominant_counts / n).round(4).to_dict(),
-        "pure_vs_recombinant": (kind_counts / n).round(4).to_dict(),
-        "full_vs_partial": (full_or_partial_counts / n).round(4).to_dict(),
-        "recombinant_assigned_vs_unassigned": (
-            (status_counts / status_counts.sum()).round(4).to_dict()
-            if status_counts.sum() > 0 else {}
-        ),
-        "crf_prevalence_among_assigned": (
-            (crf_assigned_counts / crf_assigned_size).round(4).to_dict()
-            if crf_assigned_size > 0 else {}
-        ),
-        "crf_prevalence_among_like_and_assigned": (
-            (crf_counts_combined / crf_combined_size).round(4).to_dict()
-            if crf_combined_size > 0 else {}
-        ),
-        "dominant_fraction_stats": df['dominant_fraction'].describe()[
-            ['mean', 'std', 'min', '50%', 'max']
-        ].round(4).to_dict(),
-        "low_confidence_fraction": round((df['dominant_fraction'] < 0.5).mean(), 4),
-        "repeated_best_ref": {
-            k: int(v) for k, v in ref_best_counts.items() if v > 1
-        },
-    }
-
-    print("\n=== Global summary ===")
-    print(f"N sequences:              {n}")
-    print(f"Pure / recombinant:       {summary['pure_vs_recombinant']}")
-    print(f"Full / partial:           {summary['full_vs_partial']}")
-    print(f"Top compositions:         {composition_counts.head(5).to_dict()}")
-    print(f"Top dominant subtypes:    {dominant_counts.head(5).to_dict()}")
-    print(f"CRF prevalence (assigned):{summary['crf_prevalence_among_assigned']}")
-    print(f"Recombinant assigned/unassigned: {summary['recombinant_assigned_vs_unassigned']}")
-    print(f"Low-confidence fraction (<0.5):  {summary['low_confidence_fraction']}")
-    if summary['repeated_best_ref']:
-        print(f"Repeated best_ref hits:   {summary['repeated_best_ref']}")
-
-    with open(summary_json_path, 'w') as f:
-        json.dump(summary, f, indent=2)
-    print(f"Summary JSON      {summary_json_path}", flush=True)
-
-
 def main(argv=None):
 
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+    run_started = time.perf_counter()
 
     seq_path      = Path(args.seq)
     mafft_bin     = args.mafft_bin
@@ -414,7 +279,9 @@ def main(argv=None):
     wto           = args.wto
     gpu           = args.gpu
     no_decoder    = args.no_decoder
+    step_times = {}
 
+    print(f"\nRunning sbtr {config.VERSION} with model {args.model}@{args.revision}", flush=True)
     if 'r' in wto:
         print("r in wto: saving subtype regions in a csv", flush=True)
     if 'p' in wto:
@@ -429,13 +296,15 @@ def main(argv=None):
         print("a in wto: saving alignment in a fasta file", flush=True)
     if 'c' in wto:
         print("c in wto: saving MAFFT compact mapout in a txt file", flush=True)
+    if 't' in wto:
+        print("t in wto: printing and saving a performance report at the end", flush=True)
 
 
     num_workers = min(os.cpu_count(), num_workers)
     if num_workers == 1:
-        print(f"Using {num_workers} CPU", flush=True)
+        print(f"\nUsing {num_workers} CPU", flush=True)
     else:
-        print(f"Using {num_workers} CPUs", flush=True)
+        print(f"\nUsing {num_workers} CPUs", flush=True)
 
     device = "cuda" if torch.cuda.is_available() and gpu else "cpu"
     print(f"Using device: {device}", flush=True)
@@ -460,7 +329,7 @@ def main(argv=None):
         shutil.copyfileobj(f_in, f_out)
 
     # Load combined reference (HXB2 coords + mafft target + ID filter)
-    print(f"Loading combined reference from: {COMBINED_REF_PATH}", flush=True)
+    print(f"\nLoading combined reference from: {COMBINED_REF_PATH}", flush=True)
     hxb2_ata_seq = None
     for i, rec in enumerate(SeqIO.parse(str(COMBINED_REF_PATH), "fasta")):
         if i == 0:
@@ -491,6 +360,7 @@ def main(argv=None):
         tmp_dir = Path(tmp_dir_str)
 
         print(f"\nAligning input sequences to reference using MAFFT ({num_workers} threads)...", flush=True)
+        alignment_started = time.perf_counter()
         aligned_fasta, map_file = run_mafft_addfragments(
             query_records=query_records,
             reference_path=COMBINED_REF_PATH,
@@ -498,6 +368,7 @@ def main(argv=None):
             threads=num_workers,
             tmp_dir=tmp_dir,
         )
+        step_times["Alignment (MAFFT)"] = time.perf_counter() - alignment_started
 
         mafft_mapping = parse_compactmapout(map_file)
 
@@ -515,7 +386,7 @@ def main(argv=None):
             map_out_path = out_dir / f"{tag}_mapout.txt"
             if map_file is not None and Path(map_file).exists():
                 shutil.copy(map_file, map_out_path)
-                print(f"User entered c in wto, MAFFT compact mapout saved at: {map_out_path}", flush=True)
+                print(f"MAFFT compact mapout saved: {map_out_path}", flush=True)
 
     # Clean the potential info added at the beginning of the rec id (r_B+K+A3_2015 became 4ins:5192g-5197a,etc|r_B+K+A3_2015) but stay robust to the eventual presence of other |
     for rec in records_ali:
@@ -544,8 +415,7 @@ def main(argv=None):
         for rec in out_records:
             rec.description = ""
         SeqIO.write(out_records, str(ali_path), "fasta")
-        print(f"User entered a in wto, alignment saved at: {ali_path}", flush=True)
-
+        print(f"Alignment saved at: {ali_path}", flush=True)
     metadata  = pd.DataFrame({
         "sequence_name": seq_names,
         "split": tag,
@@ -606,6 +476,10 @@ def main(argv=None):
 
     model = model.to(device)
     model.eval()
+
+    if device.type == "cuda" and N >= MODEL_CONFIG["min_compile_threshold"] and hasattr(torch, "compile"):
+        print("Compiling model with torch.compile...", flush=True)
+        model = torch.compile(model)
     print(f"Model parameters: {sum(p.numel() for p in model.parameters()):,}", flush=True)
 
     # Dataset + loader
@@ -636,7 +510,7 @@ def main(argv=None):
     ploss_mm = np.lib.format.open_memmap(
         str(out_post_loss_path), mode="w+", dtype=bool,
         shape=(N, MAX_LENGTH))
-    print(f"Loss masks after dataset memmap: {out_post_loss_path} shape={ploss_mm.shape}", flush=True)
+    print(f"Loss masks after dataset memmap: {out_post_loss_path} shape={ploss_mm.shape}\n", flush=True)
 
     inference_rows = (
         metadata[metadata["split"] == tag]
@@ -650,6 +524,10 @@ def main(argv=None):
 
     global_idx = 0
     use_cuda = device.type == "cuda"
+    if use_cuda:
+        torch.cuda.synchronize(device)
+        torch.cuda.reset_peak_memory_stats(device)
+    forward_started = time.perf_counter()
     with torch.no_grad(), torch.amp.autocast(device_type=device.type, enabled=use_cuda): # Mixed precision on GPU only
         for batch in tqdm(inference_loader, desc="Forward pass...", mininterval=30):
             B = batch["input_ids"].shape[0]
@@ -667,6 +545,9 @@ def main(argv=None):
 
             global_idx += B
 
+    if use_cuda:
+        torch.cuda.synchronize(device)
+    step_times["Forward pass"] = time.perf_counter() - forward_started
     pred_mm.flush()
     att_mm.flush()
     ploss_mm.flush()
@@ -679,6 +560,14 @@ def main(argv=None):
         for p in (out_seqs, out_lbls, out_masks, out_att_path, out_post_loss_path):
             os.remove(p)
         print(f"--no_decoder: predictions saved in {out_preds_path}", flush=True)
+        if 't' in wto:
+            _print_performance_report(
+                step_times,
+                device,
+                time.perf_counter() - run_started,
+                N,
+                out_dir / f"performance_{tag}.txt",
+            )
         return
 
     # CRF decoding and figures
@@ -706,6 +595,7 @@ def main(argv=None):
             )
 
     # Execute tasks concurrently across multiple CPU processes
+    decoder_started = time.perf_counter()
     with ThreadPoolExecutor(max_workers=num_workers) as executor:
         futures = {executor.submit(process_single_sample_worker, *args): args[0] for args in task_generator()}
         
@@ -714,6 +604,7 @@ def main(argv=None):
 
             results_buffer.append(res_line)
             regions_buffer.extend(reg_lines)
+    step_times["Decoder"] = time.perf_counter() - decoder_started
 
     def sort_key(x):
         try:
@@ -757,7 +648,8 @@ def main(argv=None):
             f.write("sample_name,start,end,subtype,length\n")
             f.writelines(regions_buffer)
 
-    print(f"Results CSV      {result_csv_path}", flush=True)
+    print(f"\nResults CSV saved: {result_csv_path}", flush=True)
+    print(f"Regions CSV saved: {regions_dealigned_csv_path}", flush=True)
 
 
     # Global result on the set of sequences given
@@ -781,6 +673,15 @@ def main(argv=None):
 
     os.remove(out_post_loss_path)
 
+    if 't' in wto:
+        report_path = out_dir / f"performance_{tag}.txt"
+        _print_performance_report(
+            step_times,
+            device,
+            time.perf_counter() - run_started,
+            N,
+            report_path,
+        )
 
 
 if __name__ == "__main__":

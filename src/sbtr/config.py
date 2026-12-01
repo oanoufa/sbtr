@@ -3,7 +3,7 @@
 import torch
 import numpy as np
 from typing import Tuple
-from sbtr._version import __version__ as SBTR_VERSION
+from sbtr._version import __version__ as VERSION
 from importlib.resources import files
 
 DATA_DIR = files("sbtr") / "data"
@@ -73,8 +73,7 @@ MIN_INFORMATIVE_BP = 250    # non-N bases after dealigning
 MAX_N_FRACTION     = 0.2    # warning only
 
 # MODEL PARAMETERS
-VERSION = "0.6"
-MODEL_REVISION = f"v{SBTR_VERSION}"
+MODEL_REVISION = f"v{VERSION}"
 PAD_LEN = 128
 SEQ_LEN_AFTER_PAD = ((ATA_LEN + PAD_LEN - 1) // PAD_LEN) * PAD_LEN
 
@@ -82,9 +81,9 @@ MODEL_CONFIG = {
     # Model
     "model_name": "oanoufa/sbtr_ntv3_650M", # oanoufa/sbtr_ntv3_650M oanoufa/sbtr_custom
     "backbone": "InstaDeepAI/NTv3_pretrained", # InstaDeepAI/NTv3_pretrained zhihan1996/DNABERT-2-117M InstaDeepAI/NTv3_650M_pre InstaDeepAI/nucleotide-transformer-v2-500m-multi-species
-    "backbone_revision": "fd58207244d828957e633c591f9babd8bb2b970e",
+    "backbone_revision": "fd58207244d828957e633c591f9babd8bb2b970e", # SHA of the backbone model repo to use (for reproducibility)
     "tokenizer": "InstaDeepAI/NTv3_pretrained", # /pasteur/helix/projects/mPath/oanoufa/sbtr/data/model/tokenizer/custom_hiv_tokenizer
-    "checkpoint_name": f"sbtr_v{VERSION}.pt",
+    "checkpoint_name": f"sbtr_{MODEL_REVISION}.pt",
     "load_checkpoint": True, # Whether to load from checkpoint to resume training or start fresh training
     "model_version": VERSION,
 
@@ -117,6 +116,7 @@ MODEL_CONFIG = {
 
     # Inference
     "inference_batch_size": 8, # 1 is faster if on cpu
+    "min_compile_threshold": 1000, # Minimum number of sequences to compile the model with torch.compile (if available)
 
     # General
     "seed": 42,

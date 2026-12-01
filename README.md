@@ -109,6 +109,7 @@ The tool always outputs `results_<tag>.csv` and `summary_<tag>.json`. You can re
 * `l`: Generate a lightweight svg figure for each sequence showing only the 1D prediction. If both `l` and `f` are given, only the light svg figures are produced.
 * `p`: Export raw prediction scores as a NumPy (`.npy`) file.
 * `m`: Save the model attention masks as a NumPy (`.npy`) file.
+* `t`: Print and save `performance_<tag>.txt` with the total runtime, sequence count, runtime per sequence, alignment/forward-pass/decoder timings, peak process memory, and CUDA memory usage when running on a GPU. Steps skipped by `--no_decoder` are reported as not run.
 * `a`: Save the MAFFT alignment fed to the model as a FASTA file (the HXB2 reference is included as the first record).
 * `c`: Save the MAFFT compact mapout file (map of the insertions removed relative to the reference alignment) as a txt file.
 
