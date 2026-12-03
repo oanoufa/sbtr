@@ -33,7 +33,6 @@ def test_end_to_end(tmp_path, monkeypatch):
     res = pd.read_csv(tmp_path / "results_t.csv")
     assert list(res.columns) == COLUMNS
     assert len(res) == n
-    for name in ["summary_t.json", "skipped_t.csv", "id_mapping_t.csv", "t_ali.fasta",
-                 "t_mapout.txt", "predictions_t.npy", "regions_dealigned_t.csv"]:
+    for name in ["summary_t.json", "skipped_t.csv", "id_mapping_t.csv", "alignment_t.fasta",
+                 "mapout_t.txt", "predictions_t.npy", "regions_dealigned_t.csv"]:
         assert (tmp_path / name).exists(), name
-    # assert res.loc[0, "dominant_subtype"] == "<expected subtype of the example>"

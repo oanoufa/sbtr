@@ -383,7 +383,7 @@ def main(argv=None):
                 records_ali.append(rec)
 
         if 'c' in wto:
-            map_out_path = out_dir / f"{tag}_mapout.txt"
+            map_out_path = out_dir / f"mapout_{tag}.txt"
             if map_file is not None and Path(map_file).exists():
                 shutil.copy(map_file, map_out_path)
                 print(f"MAFFT compact mapout saved: {map_out_path}", flush=True)
@@ -408,7 +408,7 @@ def main(argv=None):
     seq_names = [rec.id.split()[0] for rec in records_ali]
 
     if 'a' in wto:
-        ali_path = out_dir / f"{tag}_ali.fasta"
+        ali_path = out_dir / f"alignment_{tag}.fasta"
         out_records = list(records_ali)
         if hxb2_rec_ali is not None:
             out_records.insert(0, hxb2_rec_ali)
@@ -641,8 +641,8 @@ def main(argv=None):
 
 
     if 'r' in wto:
-        print(f"Regions CSV saved: {regions_dealigned_csv_path}", flush=True)
         regions_dealigned_csv_path = out_dir / f"regions_dealigned_{tag}.csv"
+        print(f"Regions CSV saved: {regions_dealigned_csv_path}", flush=True)
         with open(regions_dealigned_csv_path, 'w') as f:
             f.write("sample_name,start,end,subtype,length\n")
             f.writelines(regions_buffer)
