@@ -1,4 +1,5 @@
 import os
+os.environ.setdefault("HF_HUB_OFFLINE", "1")
 import shutil
 from pathlib import Path
 
@@ -35,7 +36,7 @@ COLUMNS = ["sample_name", "composition", "active_positions", "dominant_subtype",
 def test_end_to_end(tmp_path, monkeypatch):
     monkeypatch.setenv("HF_HUB_OFFLINE", "1")
     argv = ["--seq", str(EXAMPLE), "--out_dir", str(tmp_path), "--tag", "t",
-            "--model", MODEL, "--wto", "rpac"]
+            "--model", str(MODEL), "--backbone", str(BACKBONE), "--wto", "rpac"]
     if BACKBONE:
         argv += ["--backbone", BACKBONE]
     cli.main(argv)
