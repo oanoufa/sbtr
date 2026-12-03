@@ -19,7 +19,7 @@
 
 ## 0.6.0
 ### Changed
-- Package renamed `python_scripts` → `sbtr` (src layout). Run with `sbtr ...` or `python -m sbtr ...`; `python python_scripts/sbtr.py` no longer exists.
+- Package renamed `python_scripts` --> `sbtr` (src layout). Run with `sbtr ...` or `python -m sbtr ...`; `python python_scripts/sbtr.py` no longer exists.
 - Alignment and mapout outputs are named from `--tag` (`<tag>_ali.fasta`, `<tag>_mapout.txt`) instead of the input file stem.
 - `skipped_<tag>.csv` and `id_mapping_<tag>.csv` are always written, even when empty.
 - The reference FASTA is decompressed into a per-run temporary directory; the install directory is never written to.
