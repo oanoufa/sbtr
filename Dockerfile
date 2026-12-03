@@ -33,7 +33,7 @@ COPY --from=mafft-builder /usr/local/libexec/mafft/ /usr/local/libexec/mafft/
 WORKDIR /app
 
 # Download a pinned stable release
-ARG SBTR_TAG=v0.6.0
+ARG SBTR_TAG=v0.6.1
 RUN curl -fsSL "https://github.com/oanoufa/sbtr/archive/refs/tags/${SBTR_TAG}.tar.gz" | \
     tar -xzf - -C /app --strip-components=1
 

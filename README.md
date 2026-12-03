@@ -47,15 +47,15 @@ docker run --rm --shm-size=2g \
   -e HF_TOKEN=hf_xxxxxx \
   -v /path/to/data/input:/data/in \
   -v /path/to/data/output:/data/out \
-  sbtr \
+  ghcr.io/oanoufa/sbtr:latest \
   --seq /data/in/sequences.fasta \
   --mafft-bin mafft \
   --tag my_sequences \
   --out-dir /data/out \
   --wto rl \
-  --num-cpu ${N_WORKERS} \
+  --num-cpu 1 \
   --gpu \
-  --batch-size 8
+  --batch-size 16
 ```
 
 
@@ -67,15 +67,15 @@ apptainer run --nv \
   --bind /path/to/tmp:/tmp \
   --bind /path/to/data/input:/data/in \
   --bind /path/to/data/output:/data/out \
-  /pasteur/helix/projects/mPath/oanoufa/sbtr/sbtr.sif \
+  /path/to/sbtr.sif \
   --seq /data/in/sequences.fasta \
   --mafft-bin mafft \
   --tag my_sequences \
   --out-dir /data/out \
   --wto rl \
-  --num-cpu ${N_WORKERS} \
+  --num-cpu 1 \
   --gpu \
-  --batch-size 8
+  --batch-size 16
 ```
 
 ### Running locally
@@ -106,12 +106,12 @@ uv run sbtr \
   --out-dir ./sbtr_output \
   --wto rl \
   --tag local_run \
-  --num-cpu 4 \
-  --batch-size 8 \
+  --num-cpu 1 \
+  --batch-size 16 \
   --gpu
 ```
 
-Omit `--gpu` to run on CPU. Use `--mafft-bin /path/to/mafft` if MAFFT is not on `PATH`.
+Omit `--gpu` to run on CPU (if --gpu is specified and no gpu is available, the program will fall back to CPU). Use `--mafft-bin /path/to/mafft` if MAFFT is not on `PATH`.
 
 
 ## Command line arguments

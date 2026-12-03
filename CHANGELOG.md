@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.1
+### Fixed
+- Fixed container image which didn't include the latest version of sbtr.
+
 ## 0.6.0
 ### Changed
 - Package renamed `python_scripts` → `sbtr` (src layout). Run with `sbtr ...` or `python -m sbtr ...`; `python python_scripts/sbtr.py` no longer exists.

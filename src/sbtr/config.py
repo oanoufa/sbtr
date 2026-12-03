@@ -74,6 +74,8 @@ MAX_N_FRACTION     = 0.2    # warning only
 
 # MODEL PARAMETERS
 MODEL_REVISION = f"v{VERSION}"
+# Only keep the first two digits of the version number (e.g., 1.2.3 -> 1.2)
+MAIN_VERSION = ".".join(VERSION.split(".")[:2])
 PAD_LEN = 128
 SEQ_LEN_AFTER_PAD = ((ATA_LEN + PAD_LEN - 1) // PAD_LEN) * PAD_LEN
 
@@ -83,7 +85,7 @@ MODEL_CONFIG = {
     "backbone": "InstaDeepAI/NTv3_pretrained", # InstaDeepAI/NTv3_pretrained zhihan1996/DNABERT-2-117M InstaDeepAI/NTv3_650M_pre InstaDeepAI/nucleotide-transformer-v2-500m-multi-species
     "backbone_revision": "fd58207244d828957e633c591f9babd8bb2b970e", # SHA of the backbone model repo to use (for reproducibility)
     "tokenizer": "InstaDeepAI/NTv3_pretrained", # /pasteur/helix/projects/mPath/oanoufa/sbtr/data/model/tokenizer/custom_hiv_tokenizer
-    "checkpoint_name": f"sbtr_{MODEL_REVISION}.pt",
+    "checkpoint_name": f"sbtr_v{MAIN_VERSION}.pt",
     "load_checkpoint": True, # Whether to load from checkpoint to resume training or start fresh training
     "model_version": VERSION,
 
@@ -93,7 +95,7 @@ MODEL_CONFIG = {
     "loss_masks_path": f"{WORKSPACE_PATH}/data/output/seq_gen/{N_SEQ}_{RP}_{PARTIAL_FRAC}/loss_masks_{N_SEQ}_{RP}_{PARTIAL_FRAC}.npy",
     "metadata_path": f"{WORKSPACE_PATH}/data/output/seq_gen/{N_SEQ}_{RP}_{PARTIAL_FRAC}/metadata_{N_SEQ}_{RP}_{PARTIAL_FRAC}.tsv",
     "data_cache_dir": f"{WORKSPACE_PATH}/data/model",
-    "checkpoint_dir": f"{WORKSPACE_PATH}/data/model/checkpoints/v{VERSION}",
+    "checkpoint_dir": f"{WORKSPACE_PATH}/data/model/checkpoints/v{MAIN_VERSION}",
     "metrics_dir": f"{WORKSPACE_PATH}/data/model/metrics",
 
     # Training
