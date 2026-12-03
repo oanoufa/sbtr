@@ -73,9 +73,10 @@ MIN_INFORMATIVE_BP = 250    # non-N bases after dealigning
 MAX_N_FRACTION     = 0.2    # warning only
 
 # MODEL PARAMETERS
-MODEL_REVISION = f"v{VERSION}"
+GH_REVISION = f"v{VERSION}"
 # Only keep the first two digits of the version number (e.g., 1.2.3 -> 1.2)
 MAIN_VERSION = ".".join(VERSION.split(".")[:2])
+HF_REVISION = f"v{MAIN_VERSION}"
 PAD_LEN = 128
 SEQ_LEN_AFTER_PAD = ((ATA_LEN + PAD_LEN - 1) // PAD_LEN) * PAD_LEN
 

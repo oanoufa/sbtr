@@ -133,7 +133,7 @@ model_group.add_argument(
 model_group.add_argument(
     "--revision",
     type=str,
-    default=config.MODEL_REVISION,
+    default=config.HF_REVISION,
     help="Hub revision (tag or commit SHA) of --model; ignored for a local directory.",
 )
 

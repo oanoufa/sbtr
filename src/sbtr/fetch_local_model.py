@@ -12,7 +12,7 @@ def main(argv=None):
 
     p = argparse.ArgumentParser(description="Download sbtr model files for offline use (needs HF_TOKEN for the gated backbone).")
     p.add_argument("--dest", default=None, help="Local directory; default: the Hugging Face cache.")
-    p.add_argument("--revision", default=config.MODEL_REVISION)
+    p.add_argument("--revision", default=config.HF_REVISION)
     p.add_argument("--token", default=None,
                 help="Hugging Face token (default: HF_TOKEN or the stored login). "
                         "Needed once, for the gated backbone.")

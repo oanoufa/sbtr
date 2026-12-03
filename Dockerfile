@@ -32,10 +32,15 @@ COPY --from=mafft-builder /usr/local/libexec/mafft/ /usr/local/libexec/mafft/
 
 WORKDIR /app
 
-# Download a pinned stable release
-ARG SBTR_TAG=v0.6.1
-RUN curl -fsSL "https://github.com/oanoufa/sbtr/archive/refs/tags/${SBTR_TAG}.tar.gz" | \
-    tar -xzf - -C /app --strip-components=1
+# Download the latest release
+ARG CACHEBUST=0
+RUN set -eux; \
+    : "cache buster: ${CACHEBUST}"; \
+    SBTR_TAG="$(curl -fsSL -o /dev/null -w '%{url_effective}' \
+        https://github.com/oanoufa/sbtr/releases/latest | sed 's|.*/tag/||')"; \
+    echo "Installing sbtr ${SBTR_TAG}"; \
+    curl -fsSL "https://github.com/oanoufa/sbtr/archive/refs/tags/${SBTR_TAG}.tar.gz" \
+      | tar -xzf - -C /app --strip-components=1
 
 # Install dependencies from the project metadata.
 COPY --from=uv /uv /usr/local/bin/uv

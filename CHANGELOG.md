@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.11
+### Changed
+- Now using two separate revisions for the HF repository and the GitHub repository. The HF revision is pinned to the first two digits of the version number (e.g., 1.2.3 -> 1.2) while the GitHub revision is pinned to the full version number (e.g., 1.2.3 -> 1.2.3). This allows for more flexibility in updating the code while keeping the same model weights.
+- The container image now downloads the latest release of sbtr from GitHub instead of a pinned version.
+
 ## 0.6.1
 ### Fixed
 - Fixed container image which didn't include the latest version of sbtr.
