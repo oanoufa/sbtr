@@ -40,7 +40,6 @@ import argparse
 
 WTO_FLAGS = frozenset("flrpmtac")
 
-
 class DefaultsRawTextHelpFormatter(
     argparse.ArgumentDefaultsHelpFormatter,
     argparse.RawTextHelpFormatter,
@@ -69,7 +68,7 @@ def _validate_wto(value: str) -> str:
 
 parser = argparse.ArgumentParser(
     prog="sbtr",
-    description=f"""sbtr {config.MODEL_REVISION} - HIV-1 fine-grain subtyping with genomic language models.
+    description=f"""sbtr {config.GH_REVISION} - HIV-1 fine-grain subtyping with genomic language models.
 
 Infers HIV-1 subtype per position by aligning query sequences to the HIV-1 reference,
 running the language model, and comparing predictions against CRF reference sequences.
@@ -184,7 +183,7 @@ info_group.add_argument(
     "--version", action="version",
     version=(
         f"%(prog)s {config.VERSION} "
-        f"(default model {MODEL_CONFIG['model_name']}@{config.MODEL_REVISION})"
+        f"(default model {MODEL_CONFIG['model_name']}@{config.HF_REVISION})"
     ),
 )
 

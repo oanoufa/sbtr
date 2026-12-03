@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.13
+### Fixed
+- cli.py was still using MODEL_REVISION instead of HF_REVISION in some places.
+
 ## 0.6.12
 ### Changed
 - Container now downloads the latest tag of sbtr.
