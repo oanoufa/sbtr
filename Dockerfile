@@ -3,7 +3,6 @@
 FROM ghcr.io/astral-sh/uv:latest AS uv
 # Build MAFFT from source
 FROM python:3.11-slim AS mafft-builder
-LABEL maintainer="olivier.anoufa@pasteur.fr"
 
 ENV MAFFT_VERSION=7.526
 
@@ -18,12 +17,31 @@ RUN apt-get update \
     && rm -rf /tmp/* \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 
+# Resolve and fetch the latest tag of sbtr
+FROM python:3.11-slim AS sbtr-src
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git curl ca-certificates \
+    && apt-get clean && rm -rf /var/lib/apt/lists/*
+
+ARG CACHEBUST=0
+RUN set -eux; \
+    : "cache buster: ${CACHEBUST}"; \
+    SBTR_TAG="$(git ls-remote --tags --refs --sort=-v:refname \
+        https://github.com/oanoufa/sbtr 'v*' | head -n1 | sed 's|.*refs/tags/||')"; \
+    test -n "${SBTR_TAG}"; \
+    echo "Installing sbtr ${SBTR_TAG}"; \
+    mkdir /src; \
+    curl -fsSL -o /tmp/sbtr.tar.gz "https://github.com/oanoufa/sbtr/archive/refs/tags/${SBTR_TAG}.tar.gz"; \
+    tar -xzf /tmp/sbtr.tar.gz -C /src --strip-components=1; \
+    echo "${SBTR_TAG}" > /src/.sbtr_version
+
 # Runtime Image
 FROM python:3.11-slim AS runtime
+LABEL maintainer="olivier.anoufa@pasteur.fr"
 
 # Installed awk and grep/sed to support MAFFT scripts in slim environments
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl ca-certificates libgomp1 gawk \
+    && apt-get install -y --no-install-recommends ca-certificates libgomp1 gawk \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 # Copy MAFFT binaries and binary dependencies from builder
@@ -32,15 +50,8 @@ COPY --from=mafft-builder /usr/local/libexec/mafft/ /usr/local/libexec/mafft/
 
 WORKDIR /app
 
-# Download the latest release
-ARG CACHEBUST=0
-RUN set -eux; \
-    : "cache buster: ${CACHEBUST}"; \
-    SBTR_TAG="$(curl -fsSL -o /dev/null -w '%{url_effective}' \
-        https://github.com/oanoufa/sbtr/releases/latest | sed 's|.*/tag/||')"; \
-    echo "Installing sbtr ${SBTR_TAG}"; \
-    curl -fsSL "https://github.com/oanoufa/sbtr/archive/refs/tags/${SBTR_TAG}.tar.gz" \
-      | tar -xzf - -C /app --strip-components=1
+# Copy the latest tagged source
+COPY --from=sbtr-src /src/ /app/
 
 # Install dependencies from the project metadata.
 COPY --from=uv /uv /usr/local/bin/uv

@@ -9,6 +9,6 @@ authors:
     given-names: Anna
   - family-names: Blassel
     given-names: Luc
-version: 0.6.11
+version: 0.6.12
 license: GPL-3.0-only
 repository-code: "https://github.com/oanoufa/sbtr"
