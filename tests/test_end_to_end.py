@@ -10,6 +10,17 @@ from sbtr import cli
 EXAMPLE = Path(__file__).parent / "data" / "blind_example.fasta"
 MODEL = os.environ.get("SBTR_MODEL_DIR")          # local model dir
 BACKBONE = os.environ.get("SBTR_BACKBONE_DIR")    # local backbone dir
+# Default MODEL anv BACKBONE to <repo>/models/model and <repo>/models/backbone if not set in env
+if not MODEL:
+    # make sure those paths exist, otherwise the test will be skipped
+    MODEL = Path(__file__).parent.parent / "models" / "model"
+    if not MODEL.exists():
+        MODEL = None
+if not BACKBONE:
+    BACKBONE = Path(__file__).parent.parent / "models" / "backbone"
+    if not BACKBONE.exists():
+        BACKBONE = None
+
 
 pytestmark = pytest.mark.skipif(
     not (EXAMPLE.exists() and MODEL and BACKBONE and shutil.which("mafft")),
