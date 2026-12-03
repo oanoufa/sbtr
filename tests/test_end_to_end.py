@@ -37,8 +37,6 @@ def test_end_to_end(tmp_path, monkeypatch):
     monkeypatch.setenv("HF_HUB_OFFLINE", "1")
     argv = ["--seq", str(EXAMPLE), "--out_dir", str(tmp_path), "--tag", "t",
             "--model", str(MODEL), "--backbone", str(BACKBONE), "--wto", "rpac"]
-    if BACKBONE:
-        argv += ["--backbone", BACKBONE]
     cli.main(argv)
 
     n = sum(1 for line in EXAMPLE.read_text().splitlines() if line.startswith(">"))
