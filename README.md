@@ -8,7 +8,7 @@
 ## How it works
 
 sbtr processes input sequences through an automated end-to-end pipeline:
-1. **Dealign & align**: Input FASTA sequences or existing alignments are dealigned and aligned against an internal HIV-1 reference alignment using MAFFT.
+1. **Dealign & align**: Input sequences or alignments are dealigned and aligned against an internal HIV-1 reference alignment using [MAFFT](https://mafft.cbrc.jp/alignment/server/index.html).
 2. **Genomic language model inference**: Aligned sequences pass through a pre-trained genomic language model that uses [Nucleotide Transformer v3](https://huggingface.co/spaces/InstaDeepAI/ntv3) as a backbone. For each position of the alignment, the model outputs an independent probability (sigmoid) for each subtype. The raw output for one sequence is therefore a 2D array of size (alignment_length, num_subtypes). A value close to 1 in cell i, j means a prediction of subtype j at position i.
 3. **Decoding to a 1D label sequence**: The decoder turns this 2D array into a single subtype label per position, using a sliding window:
    * probabilities under a confidence threshold (`0.7`) are set to 0, and positions where no subtype passes the threshold are given a virtual *unknown* (`U`) label;
@@ -42,6 +42,8 @@ apptainer pull sbtr.sif docker://ghcr.io/oanoufa/sbtr:latest
 
 ### Running with Docker
 
+`/path/to/data/input`, `/path/to/data/output`, `HF_TOKEN` and `sequences.fasta` should be updated with the user's paths.
+
 ```bash
 docker run --rm --shm-size=2g \
   -e HF_TOKEN=hf_xxxxxx \
@@ -60,6 +62,8 @@ docker run --rm --shm-size=2g \
 
 
 ### Running with Apptainer
+
+`/path/to/data/input`, `/path/to/data/output`, `HF_TOKEN` and `sequences.fasta` should be updated with the user's paths.
 
 ```bash
 apptainer run --nv \
@@ -131,8 +135,6 @@ Omit `--gpu` to run on CPU (if --gpu is specified and no gpu is available, the p
 | `--no-decoder`, `--no_decoder` | `flag` | `False` | Stop after model inference and skip CRF decoding. Writes predictions, `is_real` masks, and sequence names; no results CSV or summary JSON is produced. |
 | `--wto` | `str` | `""` | Concatenated optional-output flags: `f`, `l`, `r`, `p`, `m`, `t`, `a`, and/or `c` (see below). |
 | `--version` | `flag` | — | Print the sbtr version and default model revision, then exit. |
-
-The kebab-case options are preferred. The underscore spellings shown above remain accepted aliases for compatibility.
 
 ### Output flag (`--wto`)
 With CRF decoding enabled, the tool outputs `results_<tag>.csv` and `summary_<tag>.json`. You can request additional outputs by concatenating any combination of these letters to `--wto`:
