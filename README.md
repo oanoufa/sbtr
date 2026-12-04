@@ -24,7 +24,7 @@ sbtr processes input sequences through an automated end-to-end pipeline:
 
 sbtr can run in a container (Docker or Apptainer/Singularity) or directly in a local Python environment. It requires MAFFT 7.496 or later because it uses `--compactmapout` ([MAFFT documentation](https://mafft.cbrc.jp/alignment/software/addsequences.html)). Ensure the MAFFT executable is available on `PATH`, or supply its path with `--mafft-bin`.
 
-> **Note:** A Hugging Face token from an account with access to the gated backbone is needed when downloading model files. For direct Hub use, set `HF_TOKEN`; for local/offline use, fetch the files once as described below. Access is available at [Hugging Face](https://huggingface.co/InstadeepAI/NTv3_pretrained).
+> **Note:** A Hugging Face token from an account with access to the gated backbone is needed when downloading model files. For direct Hub use, set `HF_TOKEN`; for local/offline use, fetch the files once as described below. Access is available at the [Hugging Face NTv3 repository](https://huggingface.co/InstadeepAI/NTv3_pretrained).
 
 ### Retrieving the container
 
