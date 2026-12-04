@@ -50,22 +50,16 @@ COPY --from=mafft-builder /usr/local/libexec/mafft/ /usr/local/libexec/mafft/
 
 WORKDIR /app
 
-# Copy the latest tagged source
-COPY --from=sbtr-src /src/ /app/
-
-# Install dependencies from the project metadata.
 COPY --from=uv /uv /usr/local/bin/uv
 ENV UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
-WORKDIR /app
 
-# 1. Dependencies only: this layer changes only when the lock file changes
-COPY pyproject.toml uv.lock ./
+# 1. Dependencies only: changes only when the lock file changes
+COPY pyproject.toml uv.lock README.md ./
 RUN uv sync --locked --no-install-project --no-cache
 
 # 2. Your code: small layer, changes every release
 COPY src/ ./src/
 RUN uv sync --locked --no-cache
-
 ENV PATH="/app/.venv/bin:$PATH"
 
 # Setup writable temporary directories in standard /tmp

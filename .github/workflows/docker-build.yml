@@ -1,21 +1,21 @@
-name: Build and Push Docker Image
+name: Build and push Docker image
 
 on:
   push:
-    tags:
-      - '**'
+    tags: ['v[0-9]+.[0-9]+.[0-9]+*']
   workflow_dispatch:
 
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
+  CACHE_REF: ghcr.io/${{ github.repository }}:buildcache
 
 concurrency:
-  group: build-${{ github.ref }}
+  group: docker-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  build-and-push:
+  docker:
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -23,6 +23,13 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+
+      # Refuse to publish an image whose tag disagrees with the package version.
+      - name: Check tag matches package version
+        if: github.ref_type == 'tag'
+        run: |
+          v=$(sed -n 's/^__version__ *= *"\(.*\)"/\1/p' src/sbtr/_version.py)
+          test "v$v" = "$GITHUB_REF_NAME" || { echo "::error::tag $GITHUB_REF_NAME does not match _version.py ($v)"; exit 1; }
 
       - uses: docker/setup-buildx-action@v3
 
@@ -32,21 +39,40 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # v0.6.1 -> image tag 0.6.1 (and "latest" for non-prerelease tags).
       - name: Extract metadata
         id: meta
         uses: docker/metadata-action@v5
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
-            type=ref,event=tag
+            type=semver,pattern={{version}}
 
-      - name: Build and push
+      # Build once into the local Docker daemon and write the layer cache.
+      - name: Build (smoke test image)
         uses: docker/build-push-action@v6
         with:
           context: .
+          load: true
+          tags: sbtr:smoke
+          provenance: false
+          cache-from: type=registry,ref=${{ env.CACHE_REF }}
+          cache-to: type=registry,ref=${{ env.CACHE_REF }},mode=max
+
+      # Catches a broken install or missing package data before anything is published.
+      - name: Smoke test
+        run: |
+          docker run --rm -e HF_HUB_OFFLINE=1 --entrypoint sbtr sbtr:smoke --version
+          docker run --rm -e HF_HUB_OFFLINE=1 --entrypoint sbtr sbtr:smoke --help > /dev/null
+
+      # Same build again: every layer comes from the builder cache, so this only pushes.
+      - name: Push
+        if: github.ref_type == 'tag'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           provenance: false
-          cache-from: type=registry,ref=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:buildcache
-          cache-to: type=registry,ref=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:buildcache,mode=max
-          outputs: type=image,compression=zstd,compression-level=9,force-compression=true,push=true
+          cache-from: type=registry,ref=${{ env.CACHE_REF }}

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.16
+### Added
+- .dockerignore file added to avoid copying unnecessary files to the container image.
+
 ## 0.6.15
 ### Added
 - Added an automatic cleanup of the generated files when run exits with an error.
