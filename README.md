@@ -42,7 +42,7 @@ apptainer pull sbtr.sif docker://ghcr.io/oanoufa/sbtr:latest
 
 ### Running with Docker
 
-`/path/to/data/input`, `/path/to/data/output`, `HF_TOKEN` and `sequences.fasta` should be updated with the user's paths.
+`/path/to/data/input`, `/path/to/data/output`, `HF_TOKEN` and `sequences.fasta` should be updated with the user's paths. sbtr can be tested using the example available in `/sbtr/tests/data/blind_example.fasta`.
 
 ```bash
 docker run --rm --shm-size=2g \
@@ -63,7 +63,7 @@ docker run --rm --shm-size=2g \
 
 ### Running with Apptainer
 
-`/path/to/data/input`, `/path/to/data/output`, `HF_TOKEN` and `sequences.fasta` should be updated with the user's paths.
+`/path/to/data/input`, `/path/to/data/output`, `HF_TOKEN` and `sequences.fasta` should be updated with the user's paths. sbtr can be tested using the example available in `/sbtr/tests/data/blind_example.fasta`.
 
 ```bash
 apptainer run --nv \
