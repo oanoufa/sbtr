@@ -64,7 +64,7 @@ def test_cli_rejects_invalid_values(arguments):
 def test_performance_report_includes_run_metrics_and_is_saved(capsys, tmp_path):
     report_path = tmp_path / "performance_test.txt"
     _print_performance_report(
-        {"Alignment (MAFFT)": 1.25, "Forward pass": 2.5},
+        {"Alignment (MAFFT)": 1.25, "Model loading": 3.75, "Forward pass": 2.5},
         torch.device("cpu"),
         total_seconds=10.0,
         num_sequences=4,
@@ -76,6 +76,7 @@ def test_performance_report_includes_run_metrics_and_is_saved(capsys, tmp_path):
     assert "Total runtime:            10.00 s" in report
     assert "Time per sequence:        2.5000 s (2500.00 ms)" in report
     assert "Alignment (MAFFT)" in report and "1.25 s" in report
+    assert "Model loading" in report and "3.75 s" in report
     assert "Forward pass" in report and "2.50 s" in report
     assert "Decoder" in report and "not run" in report
     assert "Peak process memory:" in report

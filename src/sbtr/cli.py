@@ -510,6 +510,7 @@ def main(argv=None):
     mask_mm.flush()
     del records_ali
 
+    model_loading_started = time.perf_counter()
     # load model + tokenizer
     model_used = args.model
     revision = None if Path(model_used).is_dir() else args.revision
@@ -565,6 +566,7 @@ def main(argv=None):
 
 
     crf_decoder = None if no_decoder else CRFReferenceDecoder(bank_path=config.BANK_PATH)
+    step_times["Model loading"] = time.perf_counter() - model_loading_started
     # Model forward pass
     print("\nRunning model inference...", flush=True)
 

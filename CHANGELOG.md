@@ -1,5 +1,9 @@
 # Changelog
 
+# Upcoming
+### Added
+- Timing the model loading in the performance report.
+
 ## 0.6.16
 ### Added
 - .dockerignore file added to avoid copying unnecessary files to the container image.

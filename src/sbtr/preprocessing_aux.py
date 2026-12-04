@@ -830,7 +830,7 @@ def _print_performance_report(
     else:
         lines.append("Time per sequence:        unavailable (no sequences)")
 
-    for step in ("Alignment (MAFFT)", "Forward pass", "Decoder"):
+    for step in ("Alignment (MAFFT)", "Model loading", "Forward pass", "Decoder"):
         elapsed = step_times.get(step)
         value = f"{elapsed:.2f} s" if elapsed is not None else "not run"
         lines.append(f"{step:24} {value}")
