@@ -15,7 +15,6 @@ import re
 import os
 from collections import defaultdict
 from itertools import groupby, product
-import plotly.io as pio
 import plotly.colors as pc
 import matplotlib.patches as mpatches
 from collections import Counter
@@ -27,7 +26,6 @@ from matplotlib.colors import LinearSegmentedColormap
 from html import escape
 import matplotlib.patheffects as pe
 from matplotlib.patches import Rectangle
-from tqdm import tqdm
 import uuid
 from scipy import stats
 

@@ -12,9 +12,6 @@ from tqdm import tqdm
 from argparse import ArgumentParser
 import os
 from pathlib import Path
-from plotly.subplots import make_subplots
-import plotly.graph_objects as go
-import math
 import shutil
 
 from sbtr import config

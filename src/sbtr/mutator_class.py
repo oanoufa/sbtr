@@ -10,7 +10,7 @@ exposes site rates and substitution probabilities for parallel workers.
 import re
 import random
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Tuple
 
 import numpy as np
 from Bio.Seq import Seq

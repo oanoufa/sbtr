@@ -3,15 +3,10 @@
 
 import gzip
 import numpy as np
-import io
 import random
-import torch
 import pandas as pd
 import os
 import sys
-from torch.utils.data import DataLoader
-from transformers import AutoTokenizer
-from tqdm import tqdm
 import re
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
@@ -20,16 +15,13 @@ from Bio import SeqIO
 from Bio.SeqRecord import SeqRecord
 from Bio.SeqIO.FastaIO import FastaWriter
 from huggingface_hub import login
-import copy
 import subprocess
 import shutil
 
 from sbtr.figs import visualize_combined_light
 from sbtr.mutator_class import SequenceMutator
 from sbtr import config
-from sbtr.preprocessing_aux import clean_for_alignment, align_to_ata, decode_sample
-from sbtr.dataset_class import HIVSequenceDataset
-from sbtr.model_class import HFModelForHIVSubtyping
+from sbtr.preprocessing_aux import decode_sample
 from sbtr.decoder_class import CRFReferenceDecoder
 
 TOKEN_PATH = config.TOKEN_PATH

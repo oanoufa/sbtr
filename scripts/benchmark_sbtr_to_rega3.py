@@ -9,7 +9,6 @@ from typing import List, Tuple, Dict
 import pandas as pd
 import numpy as np
 
-from sbtr.figs import visualize_region_comparison
 from sbtr import config
 
 parser = argparse.ArgumentParser(
