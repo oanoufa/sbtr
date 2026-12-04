@@ -81,7 +81,7 @@ SEQ_LEN_AFTER_PAD = ((ATA_LEN + PAD_LEN - 1) // PAD_LEN) * PAD_LEN
 
 MODEL_CONFIG = {
     # Model
-    "model_name": "oanoufa/sbtr_ntv3_650M", # oanoufa/sbtr_ntv3_650M oanoufa/sbtr_custom
+    "model_name": "oanoufa/sbtr_ntv3", # oanoufa/sbtr_ntv3_650M oanoufa/sbtr_custom
     "backbone": "InstaDeepAI/NTv3_pretrained", # InstaDeepAI/NTv3_pretrained zhihan1996/DNABERT-2-117M InstaDeepAI/NTv3_650M_pre InstaDeepAI/nucleotide-transformer-v2-500m-multi-species
     "backbone_revision": "fd58207244d828957e633c591f9babd8bb2b970e", # SHA of the backbone model repo to use (for reproducibility)
     "tokenizer": "InstaDeepAI/NTv3_pretrained", # /pasteur/helix/projects/mPath/oanoufa/sbtr/data/model/tokenizer/custom_hiv_tokenizer

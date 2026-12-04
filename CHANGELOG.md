@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.15
+### Added
+- Added an automatic cleanup of the generated files when run exits with an error.
+### Changed
+- Changed the huggingface repo name to `oanoufa/sbtr_ntv3` instead of `oanoufa/sbtr_ntv3_650M` to reflect the new version of NTv3 used.
+
 ## 0.6.14
 ### Changed
 - Reordered downloads in the Dockerfile to avoid downloading all the dependencies again when pulling a new version of sbtr.

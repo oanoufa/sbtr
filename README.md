@@ -122,7 +122,7 @@ Omit `--gpu` to run on CPU (if --gpu is specified and no gpu is available, the p
 | `--out-dir`, `--out_dir` | `str` | `"./sbtr_output"` | Output directory. |
 | `--tag` | `str` | `"sbtr"` | Text appended to generated output file names. |
 | `--mafft-bin`, `--mafft_bin` | `str` | `"mafft"` | Path to the MAFFT executable. |
-| `--model` | `str` | `"oanoufa/sbtr_ntv3_650M"` | Hugging Face model ID or path to a local model directory. |
+| `--model` | `str` | `"oanoufa/sbtr_ntv3"` | Hugging Face model ID or path to a local model directory. |
 | `--backbone` | `str` | `None` | Local directory containing the backbone configuration and code. Overrides the Hub backbone in the model config; use with `--model` for offline runs. |
 | `--revision` | `str` | `v<installed version>` | Hub tag or commit SHA for `--model`; ignored when `--model` is a local directory. |
 | `--gpu` | `flag` | `False` | Enable CUDA GPU acceleration when CUDA is available. |

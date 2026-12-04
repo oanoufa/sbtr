@@ -276,5 +276,5 @@ tokenizer.save_pretrained(MODEL_CONFIG["checkpoint_dir"])
 
 # push to Hugging Face repository
 print(f"\nPushing model to HuggingFace")
-tokenizer.push_to_hub("oanoufa/sbtr_ntv3_650M")
-model.push_to_hub("oanoufa/sbtr_ntv3_650M")
+tokenizer.push_to_hub("oanoufa/sbtr_ntv3")
+model.push_to_hub("oanoufa/sbtr_ntv3")

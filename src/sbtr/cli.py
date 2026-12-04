@@ -55,6 +55,30 @@ def _validate_wto(value: str) -> str:
     return value
 
 
+class _FailedRunCleanup:
+    def __init__(self):
+        self._paths = set()
+        self._succeeded = False
+        atexit.register(self.cleanup)
+
+    def track(self, path: Path) -> None:
+        path = Path(path)
+        if not path.exists():
+            self._paths.add(path)
+
+    def mark_success(self) -> None:
+        self._succeeded = True
+
+    def cleanup(self) -> None:
+        if self._succeeded:
+            return
+        for path in self._paths:
+            try:
+                path.unlink(missing_ok=True)
+            except OSError as exc:
+                print(f"[warn] Could not remove incomplete output {path}: {exc}", file=sys.stderr)
+
+
 parser = argparse.ArgumentParser(
     prog="sbtr",
     description=f"""sbtr {config.GH_REVISION} - HIV-1 fine-grain subtyping with genomic language models.
@@ -264,7 +288,33 @@ def main(argv=None):
     tag           = args.tag
     out_dir       = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    num_workers   = args.num_cpu
+    failed_run_cleanup = _FailedRunCleanup()
+    for output_name in (
+        f"id_mapping_{tag}.csv",
+        f"skipped_{tag}.csv",
+        f"sequences_{tag}.npy",
+        f"labels_{tag}.npy",
+        f"loss_masks_{tag}.npy",
+        f"predictions_{tag}.npy",
+        f"attention_masks_{tag}.npy",
+        f"post_loss_masks_{tag}.npy",
+    ):
+        failed_run_cleanup.track(out_dir / output_name)
+    if "c" in args.wto:
+        failed_run_cleanup.track(out_dir / f"mapout_{tag}.txt")
+    if "a" in args.wto:
+        failed_run_cleanup.track(out_dir / f"alignment_{tag}.fasta")
+    if args.no_decoder:
+        failed_run_cleanup.track(out_dir / f"is_real_{tag}.npy")
+        failed_run_cleanup.track(out_dir / f"names_{tag}.txt")
+    else:
+        failed_run_cleanup.track(out_dir / f"results_{tag}.csv")
+        failed_run_cleanup.track(out_dir / f"summary_{tag}.json")
+        if "r" in args.wto:
+            failed_run_cleanup.track(out_dir / f"regions_dealigned_{tag}.csv")
+    if "t" in args.wto:
+        failed_run_cleanup.track(out_dir / f"performance_{tag}.txt")
+    num_cpu   = args.num_cpu
     batch_size    = args.batch_size
     wto           = args.wto
     gpu           = args.gpu
@@ -290,7 +340,9 @@ def main(argv=None):
         print("t in wto: printing and saving a performance report at the end", flush=True)
 
 
-    num_workers = min(os.cpu_count(), num_workers)
+    num_workers = min(os.cpu_count(), num_cpu)
+    if num_workers != num_cpu:
+        print(f"\n[warn] Requested {num_cpu} CPUs but only {os.cpu_count()} available; using {num_workers}.", flush=True)
     if num_workers == 1:
         print(f"\nUsing {num_workers} CPU", flush=True)
     else:
@@ -562,6 +614,7 @@ def main(argv=None):
                 N,
                 out_dir / f"performance_{tag}.txt",
             )
+        failed_run_cleanup.mark_success()
         return
 
     # CRF decoding and figures
@@ -569,6 +622,11 @@ def main(argv=None):
     sample_vis_dir = out_dir / "figs"
     if 'f' in wto or 'l' in wto:
         sample_vis_dir.mkdir(parents=True, exist_ok=True)
+        for sample_name in seq_names:
+            if "f" in wto:
+                failed_run_cleanup.track(sample_vis_dir / f"{sample_name}_preds.png")
+            if "l" in wto:
+                failed_run_cleanup.track(sample_vis_dir / f"{sample_name}_light_preds.svg")
 
     results_buffer, regions_buffer = [], []
 
@@ -676,6 +734,8 @@ def main(argv=None):
             N,
             report_path,
         )
+
+    failed_run_cleanup.mark_success()
 
 
 if __name__ == "__main__":

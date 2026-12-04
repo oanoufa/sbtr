@@ -81,3 +81,39 @@ def test_performance_report_includes_run_metrics_and_is_saved(capsys, tmp_path):
     assert "Peak process memory:" in report
     assert "CUDA memory:             not used" in report
     assert f"Performance report saved: {report_path}" in report
+
+
+def test_failed_process_removes_new_cli_outputs(tmp_path):
+    output_path = tmp_path / "partial.npy"
+    script = """
+import sys
+from pathlib import Path
+from sbtr.cli import _FailedRunCleanup
+
+cleanup = _FailedRunCleanup()
+path = Path(sys.argv[1])
+cleanup.track(path)
+path.write_text("partial output")
+sys.exit(1)
+"""
+    result = subprocess.run(
+        [sys.executable, "-c", script, str(output_path)],
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 1
+    assert not output_path.exists()
+
+
+def test_successful_run_keeps_cli_outputs(tmp_path):
+    from sbtr.cli import _FailedRunCleanup
+
+    output_path = tmp_path / "result.csv"
+    cleanup = _FailedRunCleanup()
+    cleanup.track(output_path)
+    output_path.write_text("complete output")
+    cleanup.mark_success()
+    cleanup.cleanup()
+
+    assert output_path.read_text() == "complete output"
