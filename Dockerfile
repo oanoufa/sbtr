@@ -55,10 +55,15 @@ COPY --from=sbtr-src /src/ /app/
 
 # Install dependencies from the project metadata.
 COPY --from=uv /uv /usr/local/bin/uv
+ENV UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
+WORKDIR /app
 
-ENV UV_LINK_MODE=copy \
-    UV_PYTHON_DOWNLOADS=never
+# 1. Dependencies only: this layer changes only when the lock file changes
+COPY pyproject.toml uv.lock ./
+RUN uv sync --locked --no-install-project --no-cache
 
+# 2. Your code: small layer, changes every release
+COPY src/ ./src/
 RUN uv sync --locked --no-cache
 
 ENV PATH="/app/.venv/bin:$PATH"

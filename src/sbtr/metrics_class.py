@@ -14,7 +14,7 @@ pure_st_to_id_dict = config.ST_TO_ID_DICT
 num_subtypes = len(pure_st_to_id_dict)
 MODEL_CONFIG = config.MODEL_CONFIG
 max_length = config.SEQ_LEN_AFTER_PAD
-device = torch.device(MODEL_CONFIG["device"])
+device = "cuda" if torch.cuda.is_available() else "cpu"
 load_checkpoint = MODEL_CONFIG["load_checkpoint"]
 tv_weight = MODEL_CONFIG['tv_weight']
 

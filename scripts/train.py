@@ -76,7 +76,7 @@ if __name__ == "__main__":
         print(f"CUDA device count: {torch.cuda.device_count()}")
         for i in range(torch.cuda.device_count()):
             print(f"  cuda:{i} → {torch.cuda.get_device_name(i)}")
-    device = torch.device(MODEL_CONFIG["device"])
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"Using device: {device}")
     print(f"Torch CPU threads: {torch.get_num_threads()}")
 

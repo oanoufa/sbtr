@@ -12,6 +12,7 @@ MODEL_CONFIG = config.MODEL_CONFIG
 max_length = config.SEQ_LEN_AFTER_PAD
 pad_multiple_of = config.PAD_LEN
 
+torch.manual_seed(MODEL_CONFIG["seed"])
 
 
 def open_memmaps(sequences_path: str, labels_path: str, masks_path: str):

@@ -1,31 +1,20 @@
 """Run sbtr to predict HIV-1 subtypes across input sequences."""
 
 import numpy as np
-import torch
 import pandas as pd
-import json
 import gzip
 from Bio import SeqIO
-from Bio.Seq import Seq
 import os
 import atexit
 import sys
 import time
 import tempfile
-from torch.utils.data import DataLoader
-from transformers import AutoTokenizer
 from tqdm import tqdm
 from pathlib import Path
-from typing import Dict, List, Set, Tuple
-import concurrent.futures
-from concurrent.futures import ThreadPoolExecutor
-import re
 import shutil
 
 from sbtr import config
-from sbtr.dataset_class import HIVSequenceDataset
 from sbtr.preprocessing_aux import run_mafft_addfragments, load_reference_ids, dealign_to_records, parse_compactmapout, decode_sample, _print_performance_report, check_inputs, _is_hxb2, global_results
-from sbtr.model_class import HFModelForHIVSubtyping
 from sbtr.decoder_class import CRFReferenceDecoder
 
 ST_TO_ID_DICT       = config.ST_TO_ID_DICT
@@ -265,6 +254,8 @@ def process_single_sample_worker(
 
 def main(argv=None):
 
+
+
     args = parser.parse_args(argv)
     run_started = time.perf_counter()
 
@@ -305,6 +296,17 @@ def main(argv=None):
     else:
         print(f"\nUsing {num_workers} CPUs", flush=True)
 
+    # Lazy imports
+    import torch
+    from torch.utils.data import DataLoader
+    torch.manual_seed(MODEL_CONFIG["seed"])
+    from transformers import AutoTokenizer
+    import concurrent.futures
+    from concurrent.futures import ThreadPoolExecutor
+
+    from sbtr.dataset_class import HIVSequenceDataset
+    from sbtr.model_class import HFModelForHIVSubtyping
+
     device = "cuda" if torch.cuda.is_available() and gpu else "cpu"
     print(f"Using device: {device}", flush=True)
     if torch.cuda.is_available():
@@ -312,10 +314,6 @@ def main(argv=None):
         for i in range(torch.cuda.device_count()):
             print(f"  cuda:{i} → {torch.cuda.get_device_name(i)}")
     device = torch.device(device) if isinstance(device, str) else device
-
-    # Points to the directory where this python file is located
-    SCRIPT_DIR = Path(__file__).resolve().parent
-    WORKSPACE_PATH = SCRIPT_DIR.parents[0]
 
     n_packed = int(np.ceil(NUM_SUBTYPES / 8))
     torch.set_float32_matmul_precision('high')

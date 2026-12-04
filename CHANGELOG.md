@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.14
+### Changed
+- Reordered downloads in the Dockerfile to avoid downloading all the dependencies again when pulling a new version of sbtr.
+- Reordered imports in cli.py and config.py to reduce startup time and avoid unnecessary imports when running sbtr with `--help`.
+
 ## 0.6.13
 ### Fixed
 - cli.py was still using MODEL_REVISION instead of HF_REVISION in some places.

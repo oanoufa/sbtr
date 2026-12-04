@@ -1,6 +1,5 @@
 """Store paths and settings shared by the sbtr scripts."""
 
-import torch
 import numpy as np
 from typing import Tuple
 from sbtr._version import __version__ as VERSION
@@ -122,11 +121,9 @@ MODEL_CONFIG = {
 
     # General
     "seed": 42,
-    "device": "cuda" if torch.cuda.is_available() else "cpu",
     "num_workers": 4,
 }
 
-torch.manual_seed(MODEL_CONFIG["seed"])
 np.random.seed(MODEL_CONFIG["seed"])
 
 # Rates in units of 1e-3 subst/site/year, from Nasir et al. 2021 Table 2
