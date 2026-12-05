@@ -22,9 +22,9 @@ sbtr processes input sequences through an automated end-to-end pipeline:
 
 ## Installation & setup
 
-sbtr can run in a container (Docker or Apptainer/Singularity) or directly in a local Python environment. It requires MAFFT 7.496 or later because it uses `--compactmapout` ([MAFFT documentation](https://mafft.cbrc.jp/alignment/software/addsequences.html)). Ensure the MAFFT executable is available on `PATH`, or supply its path with `--mafft-bin`.
+sbtr can run in a container (Docker or Apptainer/Singularity) or directly in a local Python environment.
 
-> **Note:** A Hugging Face token from an account with access to the gated backbone is needed when downloading model files. For direct Hub use, set `HF_TOKEN`; for local/offline use, fetch the files once as described below. Access is available at the [Hugging Face NTv3 repository](https://huggingface.co/InstadeepAI/NTv3_pretrained).
+> **Important:** A Hugging Face token from an account with access to the gated backbone is needed when downloading model files. Instructions for generating a token are available at [Hugging Face documentation](https://huggingface.co/docs/hub/security-tokens). To be granted access to NTv3 models, visit the [Hugging Face NTv3 repository](https://huggingface.co/InstadeepAI/NTv3_pretrained) (it can take a few hours to get access). For direct Hub use, set `HF_TOKEN`; for local/offline use, fetch the files once as described below. 
 
 ### Retrieving the container
 
@@ -42,7 +42,7 @@ apptainer pull sbtr.sif docker://ghcr.io/oanoufa/sbtr:latest
 
 ### Running with Docker
 
-`/path/to/data/input`, `/path/to/data/output`, `HF_TOKEN` and `sequences.fasta` should be updated with the user's paths. sbtr can be tested using the example available in `/sbtr/tests/data/blind_example.fasta`.
+`/path/to/data/input`, `/path/to/data/output`, `HF_TOKEN` and `sequences.fasta` should be updated by the user. sbtr can be tested using the example available in `/sbtr/tests/data/blind_example.fasta`.
 
 ```bash
 docker run --rm --shm-size=2g \
@@ -63,7 +63,7 @@ docker run --rm --shm-size=2g \
 
 ### Running with Apptainer
 
-`/path/to/data/input`, `/path/to/data/output`, `HF_TOKEN` and `sequences.fasta` should be updated with the user's paths. sbtr can be tested using the example available in `/sbtr/tests/data/blind_example.fasta`.
+`/path/to/data/input`, `/path/to/data/output`, `HF_TOKEN` and `sequences.fasta` should be updated by the user. sbtr can be tested using the example available in `/sbtr/tests/data/blind_example.fasta`.
 
 ```bash
 apptainer run --nv \
@@ -84,7 +84,7 @@ apptainer run --nv \
 
 ### Running locally
 
-Install `uv`, Python 3.11, and MAFFT, then sync the project environment from the repository root:
+Install `uv`, Python 3.11, and MAFFT. It requires MAFFT 7.496 or later because it uses `--compactmapout` ([MAFFT documentation](https://mafft.cbrc.jp/alignment/software/addsequences.html)). Ensure the MAFFT executable is available on `PATH`, or supply its path with `--mafft-bin`. Finally, clone or download a release of the repository, then sync the project environment from the repository root:
 
 ```bash
 pip install uv
@@ -92,7 +92,7 @@ uv sync
 source .venv/bin/activate
 ```
 
-The model uses the gated Hugging Face backbone `InstaDeepAI/NTv3_pretrained`. Accept its terms using an account with access, then fetch the model and backbone files once (it can take a few hours to get access). The token can be supplied through `HF_TOKEN` or an existing Hugging Face login:
+Fetch the model and backbone files once to use the model offline afterwards. This operation needs a Hugging Face token with access to the gated model (see the Important note at the beginning of this section). The token can be supplied through `HF_TOKEN` or an existing Hugging Face login:
 
 ```bash
 export HF_TOKEN=hf_...
@@ -107,6 +107,7 @@ uv run sbtr \
   --seq ./sequences.fasta \
   --model ./models/model \
   --backbone ./models/backbone \
+  --mafft-bin /path/to/mafft \
   --out-dir ./sbtr_output \
   --wto rl \
   --tag local_run \
@@ -115,7 +116,7 @@ uv run sbtr \
   --gpu
 ```
 
-Omit `--gpu` to run on CPU (if --gpu is specified and no gpu is available, the program will fall back to CPU). Use `--mafft-bin /path/to/mafft` if MAFFT is not on `PATH`.
+Omit `--gpu` to run on CPU (if --gpu is specified and no gpu is available, the program will fall back to CPU).
 
 
 ## Command line arguments
@@ -126,9 +127,9 @@ Omit `--gpu` to run on CPU (if --gpu is specified and no gpu is available, the p
 | `--out-dir`, `--out_dir` | `str` | `"./sbtr_output"` | Output directory. |
 | `--tag` | `str` | `"sbtr"` | Text appended to generated output file names. |
 | `--mafft-bin`, `--mafft_bin` | `str` | `"mafft"` | Path to the MAFFT executable. |
-| `--model` | `str` | `"oanoufa/sbtr_ntv3"` | Hugging Face model ID or path to a local model directory. |
+| `--model` | `str` | `"oanoufa/sbtr_ntv3"` | Hugging Face sbtr model repo ID or path to a local model directory. |
 | `--backbone` | `str` | `None` | Local directory containing the backbone configuration and code. Overrides the Hub backbone in the model config; use with `--model` for offline runs. |
-| `--revision` | `str` | `v<installed version>` | Hub tag or commit SHA for `--model`; ignored when `--model` is a local directory. |
+| `--revision` | `str` | `v<installed version>` | HuggingFace revision (SHA or tag) of sbtr model (--model); ignored for a local directory. |
 | `--gpu` | `flag` | `False` | Enable CUDA GPU acceleration when CUDA is available. |
 | `--num-cpu`, `--num_cpu` | `int` | `1` | Number of CPUs for concurrent processing. Must be positive. |
 | `--batch-size`, `--batch_size` | `int` | `1` | Model forward-pass batch size. Must be positive. |
@@ -158,13 +159,13 @@ With CRF decoding enabled, the following are written to `--out-dir`:
 * `results_<tag>.csv`: One row of global results per input sequence.
 
   The results csv contains one row per sample in the input sequence file. This row details the global results on the sample:
-  * `composition` is a string of the subtypes present in the sequence, separated by `_`. Here `AE_B_C`.
+  * `composition` is a string of the subtypes present in the sequence, separated by `_`.
   * `active_positions` is the range of alignment positions (`first-last`) covered by the sequence once flanking unassigned (`U`) positions are trimmed, or `none` if nothing is left.
-  * `dominant_subtype` is the subtype in majority in the sequence. Here `C`.
-  * `dominant_fraction` is the proportion of `dominant_subtype` in the sequence. Here `0.6100`.
-  * `ref_best_crf` is the closest matching CRF sequence in the reference bank. Here `65_cpx.CN.10.YNFL02.KC870028`.
-  * `ref_best_score` is the matching score of `ref_best_crf`. Here `0.9288`.
-  * `ref_top5` is the top 5 of the closest CRFs to the input sequence. They are given with their score as `<crf>:<score>`. Here `65_cpx:0.9288  106_cpx:0.6668  85_BC:0.6428  110_BC:0.6297  82_cpx:0.6237`.
+  * `dominant_subtype` is the subtype in majority in the sequence.
+  * `dominant_fraction` is the proportion of `dominant_subtype` in the sequence.
+  * `ref_best_crf` is the closest matching CRF sequence in the reference bank.
+  * `ref_best_score` is the matching score of `ref_best_crf`.
+  * `ref_top5` is the top 5 of the closest CRFs to the input sequence. They are given with their score as `<crf>:<score>`.
   * `active_site_equivalents` lists (joined by `+`) the other CRFs whose subtype structure is fully compatible with `ref_best_crf` over the `active_positions` of the sequence. It is empty when there is none. For partial sequences, these CRFs are added to the candidates of the final decision, since a short fragment cannot discriminate between them.
   * `final_decision` is a summary of all columns and sbtr's global opinion on the sequence. It looks like `<pure/recombinant>.<composition>.<full/partial>[.<assigned/like/unassigned>[.<crf>]]`:
     * *pure* if `dominant_fraction` is at least `0.98` (and the sequence does not contain a `E` or `A5` segment, which are always compared to the CRF bank), *recombinant* otherwise. In the decision string, composition is joined with `+`.
@@ -237,7 +238,7 @@ sample_name,start,end,subtype,length
 
 > **Note:** Choosing to output the complete figures (`f` in `--wto`) will increase runtime, especially for large input files. It is not recommended for large batches of sequences (> 100). Lighter figures can be generated with `l` in `--wto`, which only shows the 1D prediction.
 
-One figure for each sequence is output when `f` is specified in `--wto`. It is composed of four panels arranged vertically. The whole figure is set in the all-to-all alignment perspective, so the x-axis is always the genome positions, ranging from 1 to 11561 (length of the alignment).
+One figure for each sequence is output when `f` is specified in `--wto`. It is composed of four panels arranged vertically. The whole figure is set in the all-to-all alignment perspective, so the x-axis is always the genome positions, ranging from 1 to 10240 (length of the alignment).
 
 The top panel shows the loss mask on the sequence, displaying non-N positions. Under it, a panel recalls the positions and frames of genes along HIV-1 genome.
 
@@ -269,13 +270,24 @@ We notice that sbtr's sliding-window subtype calls closely track the reference s
 
 Using a genomic language model means training a model on sequence data. In the case of HIV-1, sequence data is biased. The distribution of subtypes in sequence data is very different from the distribution of subtypes in actual infections. Also, rare subtypes have very few complete sequences, preventing a deep learning model to accurately recognize those. `data/input` contains all real sequences that were used to train our model. We used LANL HIV-1 2026 full genome reference alignment and HIV-1 2025 full genome Super Filtered Web Alignment. Information on those alignments can be found on [LANL website](https://www.hiv.lanl.gov/content/sequence/NEWALIGN/align.html). The distributions of the sequences from both these alignments per subtype is shown below. We also display the sequence year to evaluate the temporal diversity.
 
-<img src="figs/readme/ref_ali_dist.png" width="800">
+<img src="figs/readme/reference_subtype_distribution_with_year.svg" width="800">
 
 The process used to augment this set to our training set is described precisely in our manuscript. The final distribution after augmentation is shown in the figure below. Our intention here is to keep track of the global prevalence of subtypes, as more common subtypes have greater within-subtype diversity, while still letting the model train on enough sequences of each subtype, even the rarest ones.
 
-<img src="figs/readme/gen_ali_dist.png" width="800">
+<img src="figs/readme/generated_subtype_distribution_with_year.svg" width="800">
 
-The FASTA files in `data/input/diversity` corresponds to all full length genome (>7000nt) sequences in LANL HIV Database for subtypes A, B, C, D, F, G and CRF01_AE. They were used to compute mutation rates per site thanks to [IQ-TREE](https://iqtree.github.io).
+The FASTA files in `data/input/diversity` corresponds to all full length genome (>7000nt) sequences in LANL HIV Database for subtypes A, B, C, D, F, G and CRF01_AE. They were used to compute mutation rates per site thanks to [IQ-TREE](https://iqtree.github.io). The average diversity per subtype is shown in the figure below. The diversity is computed as the average number of mutations per site, normalized by the length of the alignment.
 
+<img src="figs/readme/empirical_diversity_avg_smoothed.svg" width="800">
 
-All scripts in `scripts` were used for preprocessing, data generation or results comparison.
+Several distributions characterizing recombinant forms (both real and generated) are shown below. The first figure shows the distribution of the number of breakpoints per recombinant sequence. The second figure shows the distribution of the number of subtypes per sequence. The last figure shows the distribution of the length of recombinant blocks in the sequences.
+
+<img src="figs/readme/crf_dist.svg" width="800">
+
+The recombinant with only one subtype is CRF16_A5U, which is a recombinant of A5 and U (unassigned). We did not count U as a subtype in the distribution of the number of subtypes per sequence.
+
+<img src="figs/readme/synthetic_dist.svg" width="800">
+
+Synthetic data contains many partial sequences, which explains the prevalence of sequences with only one breakpoint.
+
+All scripts in `scripts` were used for preprocessing, data generation, training, building the CRF reference bank and benchmarking.

@@ -133,7 +133,7 @@ model_group.add_argument(
     "--model",
     type=str,
     default=os.environ.get("SBTR_MODEL_DIR", MODEL_CONFIG["model_name"]),
-    help="If set, uses $SBTR_MODEL_DIR, otherwise using Hugging Face model ID. Can also be the path to a local model directory.",
+    help="If set, uses $SBTR_MODEL_DIR, otherwise using Hugging Face sbtr model ID. Can also be the path to a local model directory.",
 )
 model_group.add_argument(
     "--backbone",
@@ -146,7 +146,7 @@ model_group.add_argument(
     "--revision",
     type=str,
     default=config.HF_REVISION,
-    help="Hub revision (tag or commit SHA) of --model; ignored for a local directory.",
+    help="HuggingFace revision (SHA or tag) of sbtr model (--model); ignored for a local directory.",
 )
 
 runtime_group = parser.add_argument_group("Runtime")
