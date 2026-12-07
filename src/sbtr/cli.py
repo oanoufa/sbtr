@@ -115,9 +115,16 @@ input_group.add_argument(
     help="Path to the MAFFT executable.",
 )
 input_group.add_argument(
+    "--reference",
+    type=str,
+    default="fast",
+    help="Reference alignment given to MAFFT: 'full', 'fast' (clustered, shipped with "
+         "the package) or a path to a .fasta/.fasta.gz with the same columns.",
+)
+input_group.add_argument(
     "--tag",
     type=str,
-    default="sbtr",
+    default="my_run",
     help="Text appended to all output file names.",
 )
 input_group.add_argument(
@@ -127,6 +134,7 @@ input_group.add_argument(
     default="./sbtr_output",
     help="Output directory path.",
 )
+
 
 model_group = parser.add_argument_group("Model")
 model_group.add_argument(
@@ -374,11 +382,15 @@ def main(argv=None):
     ref_tmp = tempfile.TemporaryDirectory(prefix=f"sbtr_ref_{tag}_", ignore_cleanup_errors=True)
     atexit.register(ref_tmp.cleanup)
     COMBINED_REF_PATH = Path(ref_tmp.name) / "HIV1_COMBINED_REF.fasta"
-    with gzip.open(config.REF_GZ_PATH, "rb") as f_in, open(COMBINED_REF_PATH, "wb") as f_out:
+    ref = args.reference
+    REF_GZ_PATH = Path(config.REF_GZ_PATH) if ref == "full" else \
+                  Path(config.REF_SMALL_GZ_PATH) if ref == "fast" else Path(ref)
+    opener = gzip.open if REF_GZ_PATH.suffix == ".gz" else open
+    with opener(REF_GZ_PATH, "rb") as f_in, open(COMBINED_REF_PATH, "wb") as f_out:
         shutil.copyfileobj(f_in, f_out)
 
     # Load combined reference (HXB2 coords + mafft target + ID filter)
-    print(f"\nLoading combined reference from: {COMBINED_REF_PATH}", flush=True)
+    print(f"\nUsing {ref} reference alignment for MAFFT: {REF_GZ_PATH}", flush=True)
     hxb2_ata_seq = None
     for i, rec in enumerate(SeqIO.parse(str(COMBINED_REF_PATH), "fasta")):
         if i == 0:

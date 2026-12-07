@@ -9,6 +9,7 @@ DATA_DIR = files("sbtr") / "data"
 CRF_SEGMENTS_BD_ATA = DATA_DIR / "lanl_crf_segments_brokedown_aln.csv"
 COMBINED_REF_PATH   = DATA_DIR / "HIV1_COMBINED_REF.fasta"
 REF_GZ_PATH         = DATA_DIR / "HIV1_COMBINED_REF.fasta.gz"
+REF_SMALL_GZ_PATH = DATA_DIR / "HIV1_COMBINED_REF_SMALL.fasta.gz"
 MAPPING_PATH        = DATA_DIR / "hxb2_ata_mapping.csv"
 BANK_PATH           = DATA_DIR / "crf_reference_bank.npz"
 
@@ -28,6 +29,7 @@ HXB2_USED_LEN = HXB2_END - HXB2_START + 1 # 8628
 WEIGHT=1.0 # weight of pure-subtype coverage in [0,1], 1 = CRFs only break ties
 HXB2_ACC='K03455'
 CLUSTERING_IDENTITY=1.0 # drop a sequence if >= this identity to a kept one of its group
+CLUSTERING_IDENTITY_SMALL = 0.8
 MIN_PER_GROUP=10 # never reduce a subtype/CRF group below this many sequences
 MIN_OVERLAP=0.8 # min fraction of the shorter sequence that must overlap for identity to count
 MIN_POSITIONS = int(HXB2_USED_LEN * 0.98) # min number of non-gap positions in a sequence to keep it

@@ -9,7 +9,8 @@ import sys
 import shutil
 import tempfile
 from collections import defaultdict, Counter
-
+import gzip
+from pathlib import Path
 import numpy as np
 from Bio import SeqIO
 
@@ -54,6 +55,7 @@ ST_TO_ID_DICT = config.ST_TO_ID_DICT
 WEIGHT = config.WEIGHT
 HXB2_ACC = config.HXB2_ACC
 CLUSTERING_IDENTITY = config.CLUSTERING_IDENTITY
+CLUSTERING_IDENTITY_SMALL = config.CLUSTERING_IDENTITY_SMALL
 MIN_OVERLAP = config.MIN_OVERLAP
 MIN_PER_GROUP = config.MIN_PER_GROUP
 MIN_POSITIONS = config.MIN_POSITIONS
@@ -389,8 +391,7 @@ def write_hxb2_mapping(hxb2_gapped):
     shutil.copy2(mapping_out, config.MAPPING_PATH)
 
 
-
-def split_and_write(ids, arr, ref_idx, pure_path, crf_path, combined_path):
+def split_records(ids, arr, ref_idx):
     hxb2 = (output_id(ids[ref_idx]), arr[ref_idx])
     pure, crf = [], []
     for i, sid in enumerate(ids):
@@ -402,10 +403,13 @@ def split_and_write(ids, arr, ref_idx, pure_path, crf_path, combined_path):
             pure.append((output_id(sid, plabel), arr[i]))
         if kind == "crf" and (plabel is None or PURE_LIKE_CRFS_ALSO_IN_CRF):
             crf.append((output_id(sid), arr[i]))
-
     pure.sort(key=lambda r: r[0].split(".")[1])
     crf.sort(key=lambda r: int(r[0].split(".")[1].split("_")[0]))
+    return hxb2, pure, crf
 
+
+def split_and_write(ids, arr, ref_idx, pure_path, crf_path, combined_path):
+    hxb2, pure, crf = split_records(ids, arr, ref_idx)
     write_fasta(pure_path, [hxb2] + pure)
     write_fasta(crf_path, [hxb2] + crf)
     write_fasta(combined_path, [hxb2] + pure + crf)
@@ -417,6 +421,18 @@ def split_and_write(ids, arr, ref_idx, pure_path, crf_path, combined_path):
     print(f"Pure-subtype counts: { {st: counts.get(st, 0) for st in sorted(ST_TO_ID_DICT)} }")
     return hxb2[0]
 
+def write_small_reference(ids, arr, ref_idx, identity, min_keep, out_path):
+    """Combined reference reduced by clustering at `identity`: same columns, fewer rows."""
+    s_ids, s_arr, s_ref, _ = deduplicate(ids, arr, ref_idx, identity, MIN_OVERLAP, min_keep)
+    assert np.array_equal(s_arr[s_ref], arr[ref_idx])      # HXB2 row, hence ATA coordinates, unchanged
+    hxb2, pure, crf = split_records(s_ids, s_arr, s_ref)
+    write_fasta(out_path, [hxb2] + pure + crf)
+    gz_path = out_path.with_name(out_path.name + ".gz")
+    with open(out_path, "rb") as f_in, gzip.open(gz_path, "wb", compresslevel=9) as f_out:
+        shutil.copyfileobj(f_in, f_out)
+    out_path.unlink()
+    print(f"Small reference (identity {identity}): {len(pure) + len(crf)} sequences + HXB2 -> {gz_path}")
+    return gz_path
 
 def parse_breakpoints():
     bp_path = f"{OUT_DIR}/LANL_scrapped_bp.breakpoints"
@@ -533,3 +549,8 @@ if __name__ == "__main__":
     dest = Path(config.REF_GZ_PATH)
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(combined_gz, dest)
+
+
+    out = combined_out.with_name(f"HIV1_COMBINED_REF_SMALL_{CLUSTERING_IDENTITY_SMALL:.2f}.fasta")
+    gz = write_small_reference(ids, arr, ref_idx, CLUSTERING_IDENTITY_SMALL, MIN_PER_GROUP, out)
+    shutil.copy2(gz, config.REF_SMALL_GZ_PATH)      # the one shipped with the package

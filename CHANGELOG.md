@@ -1,8 +1,9 @@
 # Changelog
 
-# Upcoming
+## 0.6.17
 ### Added
 - Timing the model loading in the performance report.
+- Added `--reference` to select the MAFFT alignment: `fast` (default, full alignment clustered at 0.8 identity), `full`, or a custom FASTA/FASTA.GZ alignment with matching columns. This `fast` alignment makes the alignment step much faster.
 
 ## 0.6.16
 ### Added

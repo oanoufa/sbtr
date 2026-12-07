@@ -24,7 +24,7 @@ sbtr processes input sequences through an automated end-to-end pipeline:
 
 sbtr can run in a container (Docker or Apptainer/Singularity) or directly in a local Python environment.
 
-> **Important:** A Hugging Face token from an account with access to the gated backbone is needed when downloading model files. Instructions for generating a token are available at [Hugging Face documentation](https://huggingface.co/docs/hub/security-tokens). To be granted access to NTv3 models, visit the [Hugging Face NTv3 repository](https://huggingface.co/InstadeepAI/NTv3_pretrained) (it can take a few hours to get access). For direct Hub use, set `HF_TOKEN`; for local/offline use, fetch the files once as described below. 
+> **Important:** The NTv3 backbone is gated on Hugging Face. Before the first run that downloads its files, you must have access granted and authenticate with an authorized Hugging Face account, using `HF_TOKEN` or `hf auth login`. Instructions for generating a token are available at [Hugging Face documentation](https://huggingface.co/docs/hub/security-tokens). To be granted access to NTv3 models, visit the [Hugging Face NTv3 repository](https://huggingface.co/InstadeepAI/NTv3_pretrained) (it can take a few hours to get access). This applies both to local runs and to `sbtr-fetch-model`. Once the model and backbone files are cached or downloaded locally, no token is needed for subsequent runs.
 
 ### Retrieving the container
 
@@ -92,7 +92,7 @@ uv sync
 source .venv/bin/activate
 ```
 
-Fetch the model and backbone files once to use the model offline afterwards. This operation needs a Hugging Face token with access to the gated model (see the Important note at the beginning of this section). The token can be supplied through `HF_TOKEN` or an existing Hugging Face login:
+Fetch the model and backbone files once to use the model offline afterwards. This operation needs a Hugging Face token with access to the gated backbone (see the Important note at the beginning of this section). The token can be supplied through `HF_TOKEN` or an existing Hugging Face login:
 
 ```bash
 export HF_TOKEN=hf_...
@@ -127,6 +127,7 @@ Omit `--gpu` to run on CPU (if --gpu is specified and no gpu is available, the p
 | `--out-dir`, `--out_dir` | `str` | `"./sbtr_output"` | Output directory. |
 | `--tag` | `str` | `"sbtr"` | Text appended to generated output file names. |
 | `--mafft-bin`, `--mafft_bin` | `str` | `"mafft"` | Path to the MAFFT executable. |
+| `--reference` | `str` | `"fast"` | Reference alignment for MAFFT: `"full"` uses the complete packaged alignment; `"fast"` uses the packaged full alignment deduplicated by clustering at 0.8 identity; or provide a path to a `.fasta`/`.fasta.gz` alignment with the same columns. |
 | `--model` | `str` | `"oanoufa/sbtr_ntv3"` | Hugging Face sbtr model repo ID or path to a local model directory. |
 | `--backbone` | `str` | `None` | Local directory containing the backbone configuration and code. Overrides the Hub backbone in the model config; use with `--model` for offline runs. |
 | `--revision` | `str` | `v<installed version>` | HuggingFace revision (SHA or tag) of sbtr model (--model); ignored for a local directory. |

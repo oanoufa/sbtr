@@ -1,7 +1,9 @@
 import pandas as pd
 import pytest
 from Bio.Seq import Seq
+from Bio import SeqIO
 from Bio.SeqRecord import SeqRecord
+import gzip
 
 from sbtr import config
 from sbtr.preprocessing_aux import sanitize_ids, check_inputs
@@ -45,3 +47,13 @@ def test_check_inputs_exits_when_nothing_valid(tmp_path):
     with pytest.raises(SystemExit):
         check_inputs([rec("x", "ACGT")], set(), skipped_path=tmp_path / "s.csv")
     assert (tmp_path / "s.csv").exists()
+
+def read(path):
+    with gzip.open(path, "rt") as f:
+        return {r.id: str(r.seq) for r in SeqIO.parse(f, "fasta")}
+
+def test_small_reference_is_a_row_subset_of_full():
+    full, small = read(config.REF_GZ_PATH), read(config.REF_SMALL_GZ_PATH)
+    assert len(small) < len(full)
+    assert all(full[k] == s for k, s in small.items())     # same ids, same columns
+    assert next(iter(small)) == next(iter(full))
