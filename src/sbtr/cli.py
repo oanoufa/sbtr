@@ -608,6 +608,16 @@ def main(argv=None):
     # Model forward pass
     print("\nRunning model inference...", flush=True)
 
+
+    import warnings
+
+    warnings.filterwarnings(
+        "ignore",
+        message=r"Mismatch dtype between input and weight: input dtype = .*Cannot dispatch to fused implementation",
+        category=UserWarning,
+        module=r"torch\.nn\.functional",
+    )
+
     global_idx = 0
     use_cuda = device.type == "cuda"
     if use_cuda:
