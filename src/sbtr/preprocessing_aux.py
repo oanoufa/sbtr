@@ -750,6 +750,7 @@ def run_mafft_addfragments(
     mafft_bin: str,
     threads: int,
     tmp_dir: Path,
+    verbose: bool = True,
     ) -> Tuple[Path, Path]:
     """
     Align query_records onto reference_path with `mafft --addfragments`.
@@ -765,7 +766,8 @@ def run_mafft_addfragments(
         mafft_bin, "--auto", "--keeplength", "--compactmapout", "--quiet",
         "--thread", str(threads), "--addfragments", str(query_fasta), str(reference_path),
     ]
-    print(f"Running: {' '.join(cmd)}", flush=True)
+    if verbose:
+        print(f"Running: {' '.join(cmd)}", flush=True)
     with open(aligned_fasta, "w") as out_f:
         result = subprocess.run(cmd, stdout=out_f, stderr=subprocess.PIPE, text=True)
 

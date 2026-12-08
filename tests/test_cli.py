@@ -23,6 +23,7 @@ def test_help_works_offline():
     assert f"sbtr v{config.VERSION}" in r.stdout
     assert "Input and output:" in r.stdout
     assert "Model:" in r.stdout
+    assert "--verbose" in r.stdout
     assert "default: 1" in r.stdout
     assert "Authors: Olivier Anoufa, Anna Zhukova, Luc Blassel" in r.stdout
     assert "Institut Pasteur, IBENS, Sorbonne Université, Paris, France." in r.stdout
@@ -39,12 +40,12 @@ def test_cli_accepts_kebab_case_and_legacy_options():
         "--seq", "sequences.fasta",
         "--num-cpu", "2",
         "--batch_size", "4",
-        "--wto", "rt",
+        "--wto", "rtg",
     ])
 
     assert args.num_cpu == 2
     assert args.batch_size == 4
-    assert args.wto == "rt"
+    assert args.wto == "rtg"
 
 
 @pytest.mark.parametrize(

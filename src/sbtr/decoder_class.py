@@ -32,11 +32,14 @@ class CRFReferenceDecoder:
     def __init__(
         self,
         bank_path: str = None,
+        verbose: bool = True,
     ) -> None:
 
         # Defaults; overwritten below when a bank is actually loaded. These must always exist so the class is usable with bank_path=None (e.g. to compute num_path arrays for a bank being built).
         self.R = 0
         self.L = ATA_LEN
+
+        print(f"\nLoading CRFReferenceDecoder...", flush=True)
 
         if bank_path is None:
             self.has_bank = False
@@ -62,7 +65,7 @@ class CRFReferenceDecoder:
             self.top_k            = TOP_K
             self._load_crf_segment_matrix(CRF_SEGMENTS_BD_ATA)
             missing = sorted(set(self.crf_types) - set(self.crf_segments))
-            if missing:
+            if missing and verbose:
                 print(f"[CRFReferenceDecoder] {len(missing)} bank CRF types have no segments: {missing[:10]}")
 
         # Base subtype vocabulary size, excluding the synthetic 'U'/LTRlabels that may already have been registered by a previous instantiation of this class (ST_TO_ID_DICT is a shared, mutated global dict, so we must not let repeated calls inflate self.C).

@@ -116,8 +116,6 @@ uv run sbtr \
   --gpu
 ```
 
-Omit `--gpu` to run on CPU (if --gpu is specified and no gpu is available, the program will fall back to CPU).
-
 
 ## Command line arguments
 
@@ -131,17 +129,19 @@ Omit `--gpu` to run on CPU (if --gpu is specified and no gpu is available, the p
 | `--model` | `str` | `"oanoufa/sbtr_ntv3"` | Hugging Face sbtr model repo ID or path to a local model directory. |
 | `--backbone` | `str` | `None` | Local directory containing the backbone configuration and code. Overrides the Hub backbone in the model config; use with `--model` for offline runs. |
 | `--revision` | `str` | `v<installed version>` | HuggingFace revision (SHA or tag) of sbtr model (--model); ignored for a local directory. |
-| `--gpu` | `flag` | `False` | Enable CUDA GPU acceleration when CUDA is available. |
+| `--gpu` | `flag` | `False` | Enable CUDA GPU acceleration when CUDA is available. The program will fall back to CPU if no GPU is available. |
 | `--num-cpu`, `--num_cpu` | `int` | `1` | Number of CPUs for concurrent processing. Must be positive. |
 | `--batch-size`, `--batch_size` | `int` | `1` | Model forward-pass batch size. Must be positive. |
-| `--no-decoder`, `--no_decoder` | `flag` | `False` | Stop after model inference and skip CRF decoding. Writes predictions, `is_real` masks, and sequence names; no results CSV or summary JSON is produced. |
-| `--wto` | `str` | `""` | Concatenated optional-output flags: `f`, `l`, `r`, `p`, `m`, `t`, `a`, and/or `c` (see below). |
+| `--no-decoder`, `--no_decoder` | `flag` | `False` | Stop after model inference and skip CRF decoding. Writes predictions, `is_real` masks, and sequence names; results CSV is not produced. |
+| `--verbose` | `flag` | `False` | Print detailed model architecture, device, and temporary memmap information. |
+| `--wto` | `str` | `""` | Concatenated optional-output flags: `f`, `l`, `r`, `g`, `p`, `m`, `t`, `a`, and/or `c` (see below). |
 | `--version` | `flag` | — | Print the sbtr version and default model revision, then exit. |
 
 ### Output flag (`--wto`)
-With CRF decoding enabled, the tool outputs `results_<tag>.csv` and `summary_<tag>.json`. You can request additional outputs by concatenating any combination of these letters to `--wto`:
+With CRF decoding enabled, the tool always outputs `results_<tag>.csv`. You can request additional outputs by concatenating any combination of these letters to `--wto`:
 
 * `r`: Output a region csv containing `(start, end, subtype)` breakpoints.
+* `g`: Print the global summary and save it as `summary_<tag>.json`.
 * `f`: Generate a detailed png figure per sequence showing the prediction array and the 1D prediction *(adds runtime)*.
 * `l`: Generate a lightweight svg figure for each sequence showing only the 1D prediction. If both `l` and `f` are given, both figure formats are produced.
 * `p`: Export raw prediction scores as a NumPy (`.npy`) file.
@@ -176,8 +176,6 @@ With CRF decoding enabled, the following are written to `--out-dir`:
     * *like* if several CRFs have scores within `0.03` of `ref_best_score` (or, for partial sequences, are active-site equivalents), in which case they are all listed, joined by `+`.
     * *assigned* if `ref_best_crf` sits alone at the top.
 
-* `summary_<tag>.json`: Run metadata and summary statistics on the input batch of sequences.
-
 The following input-check files are always written to `--out-dir`, including with `--no-decoder`:
 
 * `id_mapping_<tag>.csv`: Sequence IDs that had to be renamed (special characters, duplicates, or clash with a reference ID). Columns: `original_id`, `new_id`.
@@ -185,12 +183,14 @@ The following input-check files are always written to `--out-dir`, including wit
 
 Optional outputs, selected with `--wto` are documented above.
 
-With `--no-decoder`, the run stops after the forward pass and writes `predictions_<tag>.npy`, `is_real_<tag>.npy` (positions of the alignment covered by each input sequence), and `names_<tag>.txt` (sequence names, one per line, in the same order as the arrays). No `results_<tag>.csv` or `summary_<tag>.json` is produced. The `--wto t` performance report is still available in this mode.
+With `--no-decoder`, the run stops after the forward pass and writes `predictions_<tag>.npy`, `is_real_<tag>.npy` (positions of the alignment covered by each input sequence), and `names_<tag>.txt` (sequence names, one per line, in the same order as the arrays). No `results_<tag>.csv` is produced. The `--wto t` performance report is still available in this mode.
 
 
 ## Example output
 
-Below is an example run on `35_A1D.AF.2006.051H.GQ477444`, a CRF35_A1D recombinant (subtypes A1 / D). We consider that `--wto` was set to `flr` to generate both figures and region outputs.
+Below is an example run on `35_A1D.AF.2006.051H.GQ477444`, a CRF35_A1D recombinant (subtypes A1 / D). We consider that `--wto` was set to `flgr` to generate both figures and region outputs.
+
+**1. Results csv**
 
 The line corresponding to our example is shown below.
 
@@ -201,7 +201,7 @@ sample_name,composition,active_positions,dominant_subtype,dominant_fraction,ref_
 
 **2. Summary json**
 
-The summary json contains global information on the input batch of sequences. For the sake of the example, the summary JSON presented here is the result of a run on a batch containing our whole CRF test set of 915 sequences.
+The summary json is printed when `g` is specified in `--wto`. It contains global information on the input batch of sequences. For the sake of the example, the summary JSON presented here is the result of a run on a batch containing our whole CRF test set of 915 sequences.
 
 ```
 N sequences:              915
@@ -235,7 +235,7 @@ sample_name,start,end,subtype,length
 ```
 
 
-**4. Figure**
+**4. Figures**
 
 > **Note:** Choosing to output the complete figures (`f` in `--wto`) will increase runtime, especially for large input files. It is not recommended for large batches of sequences (> 100). Lighter figures can be generated with `l` in `--wto`, which only shows the 1D prediction.
 

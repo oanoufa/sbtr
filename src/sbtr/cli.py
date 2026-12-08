@@ -27,7 +27,7 @@ PROB_ZERO_THRESHOLD = config.PROB_ZERO_THRESHOLD
 
 import argparse
 
-WTO_FLAGS = frozenset("flrpmtac")
+WTO_FLAGS = frozenset("flrpmtacg")
 
 class DefaultsRawTextHelpFormatter(
     argparse.ArgumentDefaultsHelpFormatter,
@@ -86,7 +86,7 @@ parser = argparse.ArgumentParser(
 Infers HIV-1 subtype per position by aligning query sequences to the HIV-1 reference,
 running the language model, and comparing predictions against CRF reference sequences.
 
-Always writes results_<tag>.csv and summary_<tag>.json to the output directory.""",
+Always writes results_<tag>.csv to the output directory.""",
     epilog="""Authors: Olivier Anoufa, Anna Zhukova, Luc Blassel
 Affiliation: Institut Pasteur, IBENS, Sorbonne Université, Paris, France.
 
@@ -102,9 +102,7 @@ input_group.add_argument(
     type=str,
     required=True,
     help=(
-        "Path to query sequences or an alignment file. "
-        "Supported formats: FASTA, FASTQ, PHYLIP, NEXUS. "
-        "Will be dealigned and re-aligned internally."
+        "Path to query sequences or an alignment file. Supported formats: FASTA, FASTQ, PHYLIP, NEXUS. Will be dealigned and re-aligned internally."
     ),
 )
 input_group.add_argument(
@@ -118,8 +116,7 @@ input_group.add_argument(
     "--reference",
     type=str,
     default="fast",
-    help="Reference alignment given to MAFFT: 'full', 'fast' (clustered, shipped with "
-         "the package) or a path to a .fasta/.fasta.gz with the same columns.",
+    help="Reference alignment given to MAFFT: 'full', 'fast' (clustered, shipped with the package) or a path to a .fasta/.fasta.gz with the same columns.",
 )
 input_group.add_argument(
     "--tag",
@@ -147,8 +144,7 @@ model_group.add_argument(
     "--backbone",
     type=str,
     default=os.environ.get("SBTR_BACKBONE_DIR"),
-    help="If set, uses $SBTR_BACKBONE_DIR. Local directory with the backbone config and code (overrides the Hub backbone "
-         "named in the model's config.json). Use it for offline runs without a token.",
+    help="If set, uses $SBTR_BACKBONE_DIR. Local directory with the backbone config and code (overrides the Hub backbone named in the model's config.json). Use it for offline runs without a token.",
 )
 model_group.add_argument(
     "--revision",
@@ -181,6 +177,11 @@ runtime_group.add_argument(
     action="store_true",
     help="Stop after the model forward pass and skip CRF decoding.",
 )
+runtime_group.add_argument(
+    "--verbose",
+    action="store_true",
+    help="Print detailed model, device, and temporary-file information.",
+)
 
 output_group = parser.add_argument_group("Optional outputs")
 output_group.add_argument(
@@ -192,6 +193,7 @@ output_group.add_argument(
   f  Detailed per-sequence PNG figures (increases runtime)
   l  Lightweight per-sequence SVG figures
   r  Regions CSV
+  g  Print and save global summary JSON
   p  Raw predictions NumPy file
   m  Attention masks NumPy file
   t  Print and save timing and memory report
@@ -317,7 +319,8 @@ def main(argv=None):
         failed_run_cleanup.track(out_dir / f"names_{tag}.txt")
     else:
         failed_run_cleanup.track(out_dir / f"results_{tag}.csv")
-        failed_run_cleanup.track(out_dir / f"summary_{tag}.json")
+        if "g" in args.wto:
+            failed_run_cleanup.track(out_dir / f"summary_{tag}.json")
         if "r" in args.wto:
             failed_run_cleanup.track(out_dir / f"regions_dealigned_{tag}.csv")
     if "t" in args.wto:
@@ -327,6 +330,7 @@ def main(argv=None):
     wto           = args.wto
     gpu           = args.gpu
     no_decoder    = args.no_decoder
+    verbose       = args.verbose
     step_times = {}
 
     print(f"\nRunning sbtr {config.VERSION} with model {args.model}@{args.revision}", flush=True)
@@ -369,7 +373,7 @@ def main(argv=None):
 
     device = "cuda" if torch.cuda.is_available() and gpu else "cpu"
     print(f"Using device: {device}", flush=True)
-    if torch.cuda.is_available():
+    if verbose and torch.cuda.is_available():
         print(f"CUDA device count: {torch.cuda.device_count()}")
         for i in range(torch.cuda.device_count()):
             print(f"  cuda:{i} → {torch.cuda.get_device_name(i)}")
@@ -390,23 +394,29 @@ def main(argv=None):
         shutil.copyfileobj(f_in, f_out)
 
     # Load combined reference (HXB2 coords + mafft target + ID filter)
-    print(f"\nUsing {ref} reference alignment for MAFFT: {REF_GZ_PATH}", flush=True)
+    if verbose:
+        print(f"\nUsing {ref} reference alignment for MAFFT: {REF_GZ_PATH}", flush=True)
     hxb2_ata_seq = None
     for i, rec in enumerate(SeqIO.parse(str(COMBINED_REF_PATH), "fasta")):
         if i == 0:
             hxb2_ata_seq = str(rec.seq).upper()
-            print(f"  HXB2 record id : {rec.id}")
+            if verbose:
+                print(f"  HXB2 record id : {rec.id}")
             break
     if hxb2_ata_seq is None:
         sys.exit("ERROR: combined reference FASTA is empty.")
 
     ATA_TO_HXB2, HXB2_TO_ATA = config.build_hxb2_ata_maps(hxb2_ata_seq)
-    print(f"  ATA length, HXB2 length     : {ATA_LEN, int(max(ATA_TO_HXB2))}", flush=True)
+    if verbose:
+        print(f"  ATA length, HXB2 length     : {ATA_LEN, int(max(ATA_TO_HXB2))}", flush=True)
 
     reference_ids = load_reference_ids(COMBINED_REF_PATH)
 
     # Dealign input, align to reference with MAFFT, drop reference seqs
-    print(f"\nDealigning input sequences from: {seq_path}", flush=True)
+    if verbose:
+        print(f"\nDealigning input sequences from: {seq_path}", flush=True)
+    else:
+        print("\nDealigning input sequences...", flush=True)
     query_records = dealign_to_records(seq_path)
     if len(query_records) == 0:
         sys.exit("ERROR: no query sequences found after dealigning input.")
@@ -415,12 +425,11 @@ def main(argv=None):
         id_mapping_path=out_dir / f"id_mapping_{tag}.csv",
         skipped_path=out_dir / f"skipped_{tag}.csv",
     )
-    print(f"  Query sequences: {len(query_records)}", flush=True)
 
     with tempfile.TemporaryDirectory(prefix=f"sbtr_{tag}_", ignore_cleanup_errors=True) as tmp_dir_str:
         tmp_dir = Path(tmp_dir_str)
 
-        print(f"\nAligning input sequences to reference using MAFFT ({num_workers} threads)...", flush=True)
+        print(f"Aligning input sequences to {ref} reference using MAFFT ({num_workers} threads)...", flush=True)
         alignment_started = time.perf_counter()
         aligned_fasta, map_file = run_mafft_addfragments(
             query_records=query_records,
@@ -428,6 +437,7 @@ def main(argv=None):
             mafft_bin=mafft_bin,
             threads=num_workers,
             tmp_dir=tmp_dir,
+            verbose=verbose,
         )
         step_times["Alignment (MAFFT)"] = time.perf_counter() - alignment_started
 
@@ -495,10 +505,11 @@ def main(argv=None):
                                          shape=(N, ATA_LEN))
 
 
-    print(f"\nAllocated memmaps:", flush=True)
-    print(f"  sequences  : {out_seqs}   shape={seq_mm.shape}", flush=True)
-    print(f"  labels     : {out_lbls}  shape={lbl_mm.shape}", flush=True)
-    print(f"  loss_masks : {out_masks} shape={mask_mm.shape}", flush=True)
+    if verbose:
+        print(f"\nAllocated memmaps:", flush=True)
+        print(f"  sequences  : {out_seqs}   shape={seq_mm.shape}", flush=True)
+        print(f"  labels     : {out_lbls}  shape={lbl_mm.shape}", flush=True)
+        print(f"  loss_masks : {out_masks} shape={mask_mm.shape}", flush=True)
 
     # Fill memmaps
     zero_lbl_packed = np.zeros((ATA_LEN, n_packed), dtype=np.uint8)
@@ -523,7 +534,7 @@ def main(argv=None):
     del records_ali
 
     model_loading_started = time.perf_counter()
-    # load model + tokenizer
+    print("\nLoading model and tokenizer...", flush=True)
     model_used = args.model
     revision = None if Path(model_used).is_dir() else args.revision
     tokenizer = AutoTokenizer.from_pretrained(model_used, trust_remote_code=True, revision=revision)
@@ -532,14 +543,16 @@ def main(argv=None):
         model_used, trust_remote_code=True, revision=revision, **extra
     )
 
-    print(f"\nModel {model_used} with architecture:\n{model}")
-    print(f"\nBackbone: {sum(p.numel() for p in model.backbone.parameters()):,} params")
-    print(f"Head:     {sum(p.numel() for p in model.subtype_head.parameters()):,} params")
+    if verbose:
+        print(f"\nModel {model_used} with architecture:\n{model}")
+        print(f"\nBackbone: {sum(p.numel() for p in model.backbone.parameters()):,} params")
+        print(f"Head:     {sum(p.numel() for p in model.subtype_head.parameters()):,} params")
 
     model = model.to(device)
     model.eval()
 
-    print(f"Model parameters: {sum(p.numel() for p in model.parameters()):,}", flush=True)
+    if verbose:
+        print(f"Model parameters: {sum(p.numel() for p in model.parameters()):,}", flush=True)
 
     # Dataset + loader
     inference_dataset = HIVSequenceDataset(
@@ -557,19 +570,22 @@ def main(argv=None):
     pred_mm = np.lib.format.open_memmap(
         str(out_preds_path), mode="w+", dtype=np.float32,
         shape=(N, MAX_LENGTH, NUM_SUBTYPES))
-    print(f"Prediction memmap: {out_preds_path}  shape={pred_mm.shape}", flush=True)
+    if verbose:
+        print(f"Prediction memmap: {out_preds_path}  shape={pred_mm.shape}", flush=True)
 
     out_att_path = out_dir / f"attention_masks_{tag}.npy"
     att_mm = np.lib.format.open_memmap(
         str(out_att_path), mode="w+", dtype=bool,
         shape=(N, MAX_LENGTH))
-    print(f"Attention masks memmap: {out_att_path} shape={att_mm.shape}", flush=True)
+    if verbose:
+        print(f"Attention masks memmap: {out_att_path} shape={att_mm.shape}", flush=True)
 
     out_post_loss_path = out_dir / f"post_loss_masks_{tag}.npy"
     ploss_mm = np.lib.format.open_memmap(
         str(out_post_loss_path), mode="w+", dtype=bool,
         shape=(N, MAX_LENGTH))
-    print(f"Loss masks after dataset memmap: {out_post_loss_path} shape={ploss_mm.shape}\n", flush=True)
+    if verbose:
+        print(f"Loss masks after dataset memmap: {out_post_loss_path} shape={ploss_mm.shape}\n", flush=True)
 
     inference_rows = (
         metadata[metadata["split"] == tag]
@@ -577,7 +593,10 @@ def main(argv=None):
     )
 
 
-    crf_decoder = None if no_decoder else CRFReferenceDecoder(bank_path=config.BANK_PATH)
+    crf_decoder = None if no_decoder else CRFReferenceDecoder(
+        bank_path=config.BANK_PATH,
+        verbose=verbose,
+    )
     step_times["Model loading"] = time.perf_counter() - model_loading_started
     # Model forward pass
     print("\nRunning model inference...", flush=True)
@@ -718,10 +737,10 @@ def main(argv=None):
 
 
 
-    # Global result on the set of sequences given
-    df = pd.read_csv(result_csv_path)
-    summary_json_path = out_dir / f"summary_{tag}.json"
-    global_results(df, summary_json_path)
+    if 'g' in wto:
+        df = pd.read_csv(result_csv_path)
+        summary_json_path = out_dir / f"summary_{tag}.json"
+        global_results(df, summary_json_path)
 
     # Remove memmaps files
     os.remove(out_seqs)

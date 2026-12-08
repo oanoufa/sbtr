@@ -36,7 +36,7 @@ COLUMNS = ["sample_name", "composition", "active_positions", "dominant_subtype",
 def test_end_to_end(tmp_path, monkeypatch):
     monkeypatch.setenv("HF_HUB_OFFLINE", "1")
     argv = ["--seq", str(EXAMPLE), "--out_dir", str(tmp_path), "--tag", "t",
-            "--model", str(MODEL), "--backbone", str(BACKBONE), "--wto", "rpac"]
+            "--model", str(MODEL), "--backbone", str(BACKBONE), "--wto", "rpacg"]
     cli.main(argv)
 
     n = sum(1 for line in EXAMPLE.read_text().splitlines() if line.startswith(">"))

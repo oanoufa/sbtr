@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.18
+### Added
+- Added `--verbose` to reduce the amount of output printed in regular runs.
+- Added `g` to `--wto` to print and save the global summary.
+
 ## 0.6.17
 ### Added
 - Timing the model loading in the performance report.
