@@ -357,7 +357,7 @@ def main(argv=None):
     num_workers = min(os.cpu_count(), num_cpu)
     if num_workers != num_cpu:
         print(f"\n[warn] Requested {num_cpu} CPUs but only {os.cpu_count()} available; using {num_workers}.", flush=True)
-    if num_workers == 1:
+    elif num_workers == 1:
         print(f"\nUsing {num_workers} CPU", flush=True)
     else:
         print(f"\nUsing {num_workers} CPUs", flush=True)
