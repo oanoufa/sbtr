@@ -292,3 +292,7 @@ The recombinant with only one subtype is CRF16_A5U, which is a recombinant of A5
 Synthetic data contains many partial sequences, which explains the prevalence of sequences with only one breakpoint.
 
 All scripts in `scripts` were used for preprocessing, data generation, training, building the CRF reference bank and benchmarking.
+
+## LICENSE 
+
+Code in this repository is licensed under CC BY-NC-SA 4.0 (see LICENSE.md). Model weights are licensed under the InstaDeep Open Model Licence v1.0 (see MODEL-LICENSE.md). Both restrict use to non-commercial purposes.
