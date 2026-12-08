@@ -336,6 +336,8 @@ def main(argv=None):
     print(f"\nRunning sbtr {config.VERSION} with model {args.model}@{args.revision}", flush=True)
     if 'r' in wto:
         print("r in wto: saving subtype regions in a csv", flush=True)
+    if 'g' in wto:
+        print("g in wto: saving global summary in a json", flush=True)
     if 'p' in wto:
         print("p in wto: saving prediction array in a npy file", flush=True)
     if 'f' in wto:
