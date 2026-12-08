@@ -1,42 +1,27 @@
 # syntax=docker/dockerfile:1
 
-FROM ghcr.io/astral-sh/uv:latest AS uv
+# Pin base images so upstream tag updates don't invalidate dependency layers.
+FROM ghcr.io/astral-sh/uv@sha256:b22461f453ec935bce4a4c3f81f6a0b108868936a28d19ba268187a561bb27af AS uv
 # Build MAFFT from source
-FROM python:3.11-slim AS mafft-builder
+FROM python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34 AS mafft-builder
 
 ENV MAFFT_VERSION=7.526
+ARG MAFFT_SHA256=2d81ba74ad6181df3c662b882f529734f3eb78af9b205d6840ca345612bf6410
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends wget gcc make libc6-dev \
     && cd /tmp \
     && wget -O mafft-src.tgz https://gitlab.com/sysimm/mafft/-/archive/v${MAFFT_VERSION}/mafft-v${MAFFT_VERSION}.tar.gz \
+    && echo "${MAFFT_SHA256}  mafft-src.tgz" | sha256sum -c - \
     && tar -xzf mafft-src.tgz \
     && cd mafft-v${MAFFT_VERSION}/core \
-    && make \
-    && make install \
+    && make PREFIX=/opt/mafft \
+    && make PREFIX=/opt/mafft install \
     && rm -rf /tmp/* \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 
-# Resolve and fetch the latest tag of sbtr
-FROM python:3.11-slim AS sbtr-src
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends git curl ca-certificates \
-    && apt-get clean && rm -rf /var/lib/apt/lists/*
-
-ARG CACHEBUST=0
-RUN set -eux; \
-    : "cache buster: ${CACHEBUST}"; \
-    SBTR_TAG="$(git ls-remote --tags --refs --sort=-v:refname \
-        https://github.com/oanoufa/sbtr 'v*' | head -n1 | sed 's|.*refs/tags/||')"; \
-    test -n "${SBTR_TAG}"; \
-    echo "Installing sbtr ${SBTR_TAG}"; \
-    mkdir /src; \
-    curl -fsSL -o /tmp/sbtr.tar.gz "https://github.com/oanoufa/sbtr/archive/refs/tags/${SBTR_TAG}.tar.gz"; \
-    tar -xzf /tmp/sbtr.tar.gz -C /src --strip-components=1; \
-    echo "${SBTR_TAG}" > /src/.sbtr_version
-
 # Runtime Image
-FROM python:3.11-slim AS runtime
+FROM python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34 AS runtime
 LABEL maintainer="olivier.anoufa@pasteur.fr"
 
 # Installed awk and grep/sed to support MAFFT scripts in slim environments
@@ -45,19 +30,20 @@ RUN apt-get update \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 # Copy MAFFT binaries and binary dependencies from builder
-COPY --from=mafft-builder /usr/local/bin/ /usr/local/bin/
-COPY --from=mafft-builder /usr/local/libexec/mafft/ /usr/local/libexec/mafft/
+COPY --from=mafft-builder /opt/mafft /opt/mafft
+ENV PATH="/opt/mafft/bin:$PATH"
 
 WORKDIR /app
 
 COPY --from=uv /uv /usr/local/bin/uv
 ENV UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
 
-# 1. Dependencies only: changes only when the lock file changes
-COPY pyproject.toml uv.lock README.md ./
+# 1. Dependencies only
+COPY pyproject.toml uv.lock ./
 RUN uv sync --locked --no-install-project --no-cache
 
-# 2. Your code: small layer, changes every release
+# 2. Project
+COPY README.md ./
 COPY src/ ./src/
 RUN uv sync --locked --no-cache
 ENV PATH="/app/.venv/bin:$PATH"

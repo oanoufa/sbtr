@@ -12,7 +12,7 @@ env:
 
 concurrency:
   group: docker-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 jobs:
   docker:
@@ -64,6 +64,7 @@ jobs:
         run: |
           docker run --rm -e HF_HUB_OFFLINE=1 --entrypoint sbtr sbtr:smoke --version
           docker run --rm -e HF_HUB_OFFLINE=1 --entrypoint sbtr sbtr:smoke --help > /dev/null
+          docker run --rm --entrypoint mafft sbtr:smoke --version
 
       # Same build again: every layer comes from the builder cache, so this only pushes.
       - name: Push

@@ -1,5 +1,9 @@
 # Changelog
 
+## Upcoming
+### Changed
+- Updated Dockerfile and gh actions. Pinned versions of MAFFT, python 3.11 and uv. Previously everything was downloaded again if the Readme had changed, now only if the lock file changes.
+
 ## 0.6.19
 ### Changed
 - Cleaned some printed texts.
