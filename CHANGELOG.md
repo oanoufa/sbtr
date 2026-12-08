@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.19
+### Changed
+- Cleaned some printed texts.
+
 ## 0.6.18
 ### Added
 - Added `--verbose` to reduce the amount of output printed in regular runs.
