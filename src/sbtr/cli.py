@@ -375,11 +375,11 @@ def main(argv=None):
 
     device = "cuda" if torch.cuda.is_available() and gpu else "cpu"
     if gpu and not torch.cuda.is_available():
-        print("[warn] --gpu requested but no CUDA device available; using CPU.", flush=True)
+        print("[warn] --gpu requested but no CUDA device available; using CPU", flush=True)
     elif not gpu and torch.cuda.is_available():
-        print("[warn] CUDA device available but --gpu not requested; using CPU.", flush=True)
+        print("[warn] CUDA device available but --gpu not requested; using CPU", flush=True)
     else:
-        print(f"Using torch device {'GPU' if device == 'cuda' else 'CPU'} for inference.", flush=True)
+        print(f"Using torch device {'GPU' if device == 'cuda' else 'CPU'} for inference", flush=True)
     if verbose and torch.cuda.is_available():
         print(f"CUDA device count: {torch.cuda.device_count()}")
         for i in range(torch.cuda.device_count()):
