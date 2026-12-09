@@ -12,7 +12,7 @@ data/hxb2_ata_mapping.csv
 data/lanl_crf_segments_brokedown_aln.csv
 
 # inference folders
-models/
+models*/
 sbtr_output/
 
 # docker/apptainer
