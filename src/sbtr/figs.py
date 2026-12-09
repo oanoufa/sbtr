@@ -27,7 +27,6 @@ from html import escape
 import matplotlib.patheffects as pe
 from matplotlib.patches import Rectangle
 import uuid
-from scipy import stats
 
 
 from sbtr.mutator_class import parse_iqtree_rates
@@ -43,7 +42,7 @@ GENE_COLORS = config.GENE_COLORS
 COLOR_SCHEME = config.COLOR_SCHEME
 ST_COLORS = config.ST_COLORS
 METRICS_DIR = config.MODEL_CONFIG["metrics_dir"]
-VERSION = config.VERSION
+VERSION = config.MAIN_VERSION
 ATA_LEN = config.ATA_LEN
 PROB_ZERO_THRESHOLD = config.PROB_ZERO_THRESHOLD
 
@@ -60,11 +59,10 @@ MULTI_EXON = ("tat", "rev")
 
 
 
-def plot_processing_times(csv_files, labels, confidence=0.95,
-                          log_x=True, log_y=False, title=None,
+def plot_processing_times(csv_files, labels, log_x=True, log_y=False, title=None,
                           save_path=None, extrapolations=None):
     """
-    Line plot of mean processing time (with CI) vs n_it, one line per tool.
+    Line plot of mean processing time vs n_it, one line per tool.
 
     csv_files : list of paths (columns: tool,time_s,time_e,n_it; '#' lines ignored)
     labels    : list of display names, one per csv. If a csv contains several
@@ -83,10 +81,7 @@ def plot_processing_times(csv_files, labels, confidence=0.95,
 
         multi = df["tool"].nunique() > 1
         for tool, sub in df.groupby("tool"):
-            g = sub.groupby("n_it")["duration_min"].agg(["mean", "std", "count"]).sort_index()
-            # t-based CI half-width; 0 when only one replicate
-            tcrit = stats.t.ppf((1 + confidence) / 2, (g["count"] - 1).clip(lower=1))
-            half = (tcrit * g["std"] / np.sqrt(g["count"])).fillna(0)
+            g = sub.groupby("n_it")["duration_min"].agg(["mean", "count"]).sort_index()
 
             name = f"{label} ({tool})" if multi else label
             color = palette[line_idx % len(palette)]
@@ -96,12 +91,10 @@ def plot_processing_times(csv_files, labels, confidence=0.95,
             fig.add_trace(go.Scatter(
                 x=x, y=g["mean"], mode="lines+markers", name=name,
                 line=dict(color=color), marker=dict(color=color),
-                error_y=dict(type="data", array=half, visible=True,
-                             color=color, thickness=1.5, width=5),  # width = cap size in px
-                customdata=np.stack([half, g["count"]], axis=-1),
+                customdata=g["count"].to_numpy(),
                 legendgroup=name,
-                hovertemplate="n_it=%{x}<br>mean=%{y:.2f} min ± %{customdata[0]:.2f}"
-                              "<br>runs=%{customdata[1]}<extra>" + name + "</extra>",
+                hovertemplate="n_it=%{x}<br>mean=%{y:.2f} min"
+                              "<br>runs=%{customdata}<extra>" + name + "</extra>",
             ))
             line_idx += 1
 
@@ -138,10 +131,10 @@ def plot_processing_times(csv_files, labels, confidence=0.95,
 
     if title:
         fig.update_layout(
-            title=title or f"Processing time vs number of sequences ({int(confidence*100)}% CI)",
+            title=title,
         )
     X_TICKS = [1, 10, 100, 1000, 10000]
-    Y_TICKS = [1, 2, 5, 10, 20, 100, 200, 500, 1000, 2000, 5000, 10000]
+    Y_TICKS = [0.5, 1, 2, 5, 10, 20, 100, 200, 500, 1000, 2000, 5000, 10000]
     x_ticktext = [f"{t:g}" for t in X_TICKS]
     y_ticktext = [f"{t:g}" for t in Y_TICKS]
 

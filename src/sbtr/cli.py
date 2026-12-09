@@ -606,17 +606,17 @@ def main(argv=None):
     )
     step_times["Model loading"] = time.perf_counter() - model_loading_started
     # Model forward pass
-    print("\nRunning model inference...", flush=True)
+    print(f"\nRunning model inference on {device} with batch size {batch_size}...", flush=True)
 
-
-    import warnings
-
-    warnings.filterwarnings(
-        "ignore",
-        message=r"Mismatch dtype between input and weight: input dtype = .*Cannot dispatch to fused implementation",
-        category=UserWarning,
-        module=r"torch\.nn\.functional",
-    )
+    # if using gpu, ignore the warning about dtype mismatch between input and weight (fused implementation not available for float16)
+    if device.type == "cuda":
+        import warnings
+        warnings.filterwarnings(
+            "ignore",
+            message=r"Mismatch dtype between input and weight: input dtype = .*Cannot dispatch to fused implementation",
+            category=UserWarning,
+            module=r"torch\.nn\.functional",
+        )
 
     global_idx = 0
     use_cuda = device.type == "cuda"
