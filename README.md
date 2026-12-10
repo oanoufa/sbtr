@@ -138,7 +138,7 @@ With CRF decoding enabled, the tool always outputs `results_<tag>.csv`. You can 
 * `r`: Output a region csv containing `(start, end, subtype)` breakpoints.
 * `g`: Print the global summary and save it as `summary_<tag>.json`.
 * `f`: Generate a detailed png figure per sequence showing the prediction array and the 1D prediction *(adds runtime)*.
-* `l`: Generate a lightweight svg figure for each sequence showing only the 1D prediction. If both `l` and `f` are given, both figure formats are produced.
+* `l`: Generate a lightweight svg figure for each sequence showing the prediction array as a line plot and the 1D prediction.
 * `p`: Export raw prediction scores as a NumPy (`.npy`) file.
 * `m`: Save the model attention masks as a NumPy (`.npy`) file.
 * `t`: Print and save `performance_<tag>.txt` with the total runtime, sequence count, runtime per sequence, alignment/forward-pass/decoder timings, peak process memory, and CUDA memory usage when running on a GPU. Steps skipped by `--no-decoder` are reported as not run.
