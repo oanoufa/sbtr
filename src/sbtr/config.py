@@ -61,6 +61,7 @@ N_TEST = 5 # Test size for each CRF (including one gag and one pol sequence)
 # DECODER PARAMETERS
 SLIDING_WINDOW_SIZE = 100 # Twice the size of the smallest segments possible (window centered on position)
 TOP_K = 10 # Number of top CRF reference sequences to consider in the margin
+TOP_K_REF = 5 # Number of top CRF reference sequences to report in the output
 PROB_ZERO_THRESHOLD = 0.7 # Minimum output prob for a label to be considered a valid prediction (otherwise, label is set to 0)
 CRF_MATCH_MARGIN = 0.03 # If several CRFs are within this value, take into account the ambiguity
 CRF_ASSIGN_THR = 0.5 # Minimum match to assign a CRF

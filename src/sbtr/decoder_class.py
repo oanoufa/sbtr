@@ -61,8 +61,8 @@ class CRFReferenceDecoder:
                 raise ValueError(
                     f"Reference bank length ({bank_L}) does not match config.ATA_LEN ({self.L})."
                 )
-            self.crf_types        = [self._parse_crf_type(n) for n in self.names]
-            self.top_k            = TOP_K
+            self.crf_types = [self._parse_crf_type(n) for n in self.names]
+            self.top_k = TOP_K
             self._load_crf_segment_matrix(CRF_SEGMENTS_BD_ATA)
             missing = sorted(set(self.crf_types) - set(self.crf_segments))
             if missing and verbose:
@@ -262,8 +262,8 @@ class CRFReferenceDecoder:
         self,
         label_names: np.ndarray,
         skip_label: str = "U",
-    ) -> Tuple[str, float, bool]:
-        """Return (dominant_subtype, dominant_fraction, is_candidate_pure)."""
+    ) -> Tuple[str, float]:
+        """Return (dominant_subtype, dominant_fraction)."""
         label_names = np.asarray(label_names)
         excluded = {skip_label, *LTR_LABELS}
         non_skip = label_names[~np.isin(label_names, list(excluded))]
@@ -286,7 +286,7 @@ class CRFReferenceDecoder:
         skip_label: str = "U",
     ) -> List[str]:
         """
-        Ordered, deduplicated subtype list from breakpoint regions.
+        Alphabetically ordered, deduplicated subtype list from breakpoint regions.
         Regions shorter than min_region_fraction of total_len are dropped.
         LTR labels are excluded (they're not real subtype calls).
         """

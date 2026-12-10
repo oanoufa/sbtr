@@ -7,6 +7,7 @@ import pandas as pd
 import pytest
 
 from sbtr import cli
+from sbtr import config
 
 EXAMPLE = Path(__file__).parent / "data" / "blind_example.fasta"
 MODEL = os.environ.get("SBTR_MODEL_DIR")          # local model dir
@@ -29,7 +30,7 @@ pytestmark = pytest.mark.skipif(
 )
 
 COLUMNS = ["sample_name", "composition", "active_positions", "dominant_subtype",
-           "dominant_fraction", "ref_best_crf", "ref_best_score", "ref_top5",
+           "dominant_fraction", "ref_best_crf", "ref_best_score", f"ref_top_{config.TOP_K_REF}",
            "active_site_equivalents", "final_decision"]
 
 

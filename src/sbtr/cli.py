@@ -24,6 +24,7 @@ ATA_LEN             = config.ATA_LEN
 MAX_LENGTH          = config.SEQ_LEN_AFTER_PAD
 PAD_MULTIPLE_OF     = config.PAD_LEN
 PROB_ZERO_THRESHOLD = config.PROB_ZERO_THRESHOLD
+TOP_K_REF           = config.TOP_K_REF
 
 import argparse
 
@@ -229,9 +230,9 @@ def process_single_sample_worker(
                                hxb2_to_ata, compactmapout_entry)
 
     # 2. String formatting for main CSV
-    top5_ref = "  ".join(
+    topx_ref = "  ".join(
         f"{r['crf_type']}:{r['max_score']:.4f}"
-        for r in crf_result["top_crf_types"][:5]
+        for r in crf_result["top_crf_types"][:TOP_K_REF]
     )
     best_ref_crf = crf_result["top_sequences"][0]["name"]
     best_ref_distance = crf_result["top_crf_types"][0]["max_score"]
@@ -245,7 +246,7 @@ def process_single_sample_worker(
         f"{sample_name},"
         f"{crf_result['composition_str']},{crf_result['active_positions']},"
         f"{crf_result['dominant_subtype']},{crf_result['dominant_fraction']:.4f},"
-        f"{best_ref_crf},{best_ref_distance:.4f},{top5_ref},{active_site_equivalents_str},"
+        f"{best_ref_crf},{best_ref_distance:.4f},{topx_ref},{active_site_equivalents_str},"
         f"{crf_result['final_decision']}\n"
     )
 
@@ -726,7 +727,7 @@ def main(argv=None):
             return (1, idx, 0)                        # Group 1: Malformed entries kept in their exact original order
 
     # Enumerate to keep track of original positions, sort, then extract the values back out
-    regions_buffer = [x for idx, x in sorted(enumerate(regions_buffer), key=region_sort_key)]
+    regions_buffer = [x for _, x in sorted(enumerate(regions_buffer), key=region_sort_key)]
     results_buffer = sorted(results_buffer, key=sort_key)
 
     # Write results out in bulk
@@ -736,7 +737,7 @@ def main(argv=None):
             "sample_name,"
             "composition,active_positions,"
             "dominant_subtype,dominant_fraction,"
-            "ref_best_crf,ref_best_score,ref_top5,"
+            f"ref_best_crf,ref_best_score,ref_top_{TOP_K_REF},"
             "active_site_equivalents,"
             "final_decision"
             "\n"
