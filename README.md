@@ -26,21 +26,13 @@ sbtr can run in a container (Docker or Apptainer/Singularity) or directly in a l
 
 > **Important:** The NTv3 backbone is gated on Hugging Face. Before the first run that downloads its files, you must have access granted and authenticate with an authorized Hugging Face account, using `HF_TOKEN` or `hf auth login`. Instructions for generating a token are available at [Hugging Face documentation](https://huggingface.co/docs/hub/security-tokens). To be granted access to NTv3 models, visit the [Hugging Face NTv3 repository](https://huggingface.co/InstadeepAI/NTv3_pretrained) (it can take a few hours to get access). This applies both to local runs and to `sbtr-fetch-model`. Once the model and backbone files are cached or downloaded locally, no token is needed for subsequent runs.
 
-### Retrieving the container
+### Running on container
 
 **Docker:**
 
 ```bash
 docker pull ghcr.io/oanoufa/sbtr:latest
 ```
-
-**Apptainer:**
-
-```bash
-apptainer pull sbtr.sif docker://ghcr.io/oanoufa/sbtr:latest
-```
-
-### Running with Docker
 
 `/path/to/data/input`, `/path/to/data/output`, `HF_TOKEN` and `sequences.fasta` should be updated by the user. sbtr can be tested using the example available in `/sbtr/tests/data/blind_example.fasta`.
 
@@ -60,10 +52,13 @@ docker run --rm --shm-size=2g \
   --batch-size 16
 ```
 
+**Apptainer:**
 
-### Running with Apptainer
+```bash
+apptainer pull sbtr.sif docker://ghcr.io/oanoufa/sbtr:latest
+```
 
-`/path/to/data/input`, `/path/to/data/output`, `HF_TOKEN` and `sequences.fasta` should be updated by the user. sbtr can be tested using the example available in `/sbtr/tests/data/blind_example.fasta`.
+`/path/to/sbtr.sif`, `/path/to/data/input`, `/path/to/data/output`, `HF_TOKEN` and `sequences.fasta` should be updated by the user. sbtr can be tested using the example available in `/sbtr/tests/data/blind_example.fasta`.
 
 ```bash
 apptainer run --nv \
@@ -253,7 +248,7 @@ The lighter figure output (`l` in `--wto`) shows the predictions as a line plot 
 
 <img src="figs/readme/35_A1D.AF.2006.051H.GQ477444_light_preds.svg" width="800">
 
-**Comparison with jpHMM**
+**Comparison with the litterature and jpHMM**
 
 As a comparison, we show here the subtype composition of CRF35_A1D across the HIV-1 genome (`gag`, `pol`, `env`, accessory genes) presented in the LANL HIV Database, used here as ground truth. The structure comes from the [original paper that identified this CRF](https://doi.org/10.1089/aid.2006.0299). The Figure was built using LANL Recombinant HIV-1 Drawing Tool.
 
