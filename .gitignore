@@ -27,6 +27,7 @@ hftoken.txt
 
 # Large figs
 figs/sample_vis_*
+figs/*.html
 
 # shell_scripts
 shell_scripts/
