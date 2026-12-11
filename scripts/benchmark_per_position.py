@@ -6,6 +6,8 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 import pandas as pd
 import re
+from scipy.optimize import linear_sum_assignment
+from scipy.stats import binomtest
 
 from sbtr.config import HXB2_ACC, PARTIAL_THR, build_hxb2_ata_maps
 from sbtr.figs import visualize_region_comparison
@@ -26,6 +28,8 @@ JPHMM_ACCEPTED = {"E": {"A1"}}
 SBTR_VS_JPHMM_ACCEPTED = {"A1": {"E"}}
 # Reference labels that accept any prediction: if the truth is "U" (unassigned) at a position, whatever the method called there is counted as correct. This happens in A5 samples only as CRF26_A5U includes segment with U regions.
 TRUE_WILDCARDS = {"U"}
+# Regions that are not recombination segments: LTR/insertions and unassigned stretches. They are dropped before extracting segments and breakpoints.
+BP_IGNORED = LTR_ALL | TRUE_WILDCARDS
 # compact mapout line: "<start><base> - <end><base> > <col_before>v<col_after>" (all 1-based)
 _MAPOUT_RE = re.compile(r"^(\d+)[A-Za-z]*\s*-\s*(\d+)[A-Za-z]*\s*>\s*(\d+)\s*v\s*(\d+)$")
 
@@ -44,6 +48,15 @@ def parse_args() -> argparse.Namespace:
                         help="MAFFT compact mapout (insertions removed by --keeplength) for the "
                              "sequences in --aligned_fasta. Needed to map raw positions to alignment "
                              "columns when sequences have insertions relative to the alignment.")
+    parser.add_argument("--bp_windows", type=int, nargs="+", default=[25, 50, 100],
+                        help="Tolerances (bp) for breakpoint matching. Recall/precision are reported at each; "
+                             "the shift distribution is reported for the largest.")
+    parser.add_argument("--seg_overlap", type=float, nargs="+", default=[0.5, 0.3],
+                        help="Overlap-coverage thresholds (intersection / shorter segment) for segment matching. The first is used for the console summary.")
+    parser.add_argument("--seg_min_overlap", type=int, default=10,
+                        help="Minimum shared bases for a segment match, capped at the shorter segment's length.")
+    parser.add_argument("--seg_len_bins", type=int, nargs="+", default=[50, 100, 250, 500, 1000, 2500],
+                        help="Bin edges (bp) for stratifying by segment length.")
     parser.add_argument("--output_figs", action="store_true",
                         help="If set, output comparison figures (SVG).")
     parser.add_argument("--out_dir", type=str, required=True,
@@ -359,6 +372,339 @@ def write_per_sample(path: Path, columns: List[Tuple[str, Dict[str, float]]],
 
 
 
+# Segments and breakpoints (label-aware)
+#
+# A segment is a called, non-LTR stretch with one label; a breakpoint is the boundary between two
+# consecutive segments. Everything here is label-aware: a segment found with the wrong label is
+# not retrieved, and a breakpoint only matches if the labels on both sides agree.
+
+MATCH_COLS = ["sample_name", "is_pure", "status", "ref_bp", "pred_bp", "shift", "ref_labels", "pred_labels"]
+SEG_COLS = ["sample_name", "is_pure", "role", "idx", "start", "end", "length", "label", "overlap_thr", "hit"]
+Breakpoints = List[Tuple[float, str, str]]
+SAMPLE_GROUPS = {
+    "all": lambda d: d,
+    "recombinant": lambda d: d[~d["is_pure"].astype(bool)],
+    "pure": lambda d: d[d["is_pure"].astype(bool)],
+}
+
+
+def _segments(regions: Regions) -> Regions:
+    """
+    Called segments in order: LTR/insertion/unassigned regions are dropped, and neighbours with
+    the same label are merged (also across a dropped region, which is then not a breakpoint).
+    """
+    segs: Regions = []
+    for start, end, label in sorted(regions):
+        if label in BP_IGNORED:
+            continue
+        if segs and segs[-1][2] == label:
+            segs[-1] = (segs[-1][0], max(end, segs[-1][1]), label)
+        else:
+            segs.append((start, end, label))
+    return segs
+
+
+def _breakpoints(segs: Regions) -> Breakpoints:
+    """
+    (boundary, left label, right label) between consecutive segments. The boundary is the midpoint
+    between the last position of the left segment and the first of the right one (x.5 when they touch).
+    """
+    return [((left[1] + right[0]) / 2.0, left[2], right[2]) for left, right in zip(segs, segs[1:])]
+
+
+def _label_ok(pred: str, ref: str, accepted: Optional[Dict[str, set]]) -> bool:
+    """Same rule as _match_mask: equal labels, or `ref` accepted for `pred` (one-directional)."""
+    return pred == ref or ref in (accepted or {}).get(pred, ())
+
+
+def _overlap_coverage(a: Tuple[int, int, str], b: Tuple[int, int, str]) -> float:
+    """Fraction of the shorter segment covered by the intersection."""
+    inter = max(0, min(a[1], b[1]) - max(a[0], b[0]) + 1)
+    shorter = min(a[1] - a[0] + 1, b[1] - b[0] + 1)
+    return inter / shorter if shorter > 0 else 0.0
+
+
+def _bin_labels(edges: List[int]) -> List[str]:
+    """Labels of the length bins [0, e0), [e0, e1), ..., [e_last, inf); np.digitize(length, edges) indexes them."""
+    return [f"<{edges[0]}"] + [f"{a}-{b - 1}" for a, b in zip(edges, edges[1:])] + [f">={edges[-1]}"]
+
+
+# Breakpoints
+
+def match_breakpoints(pred: Breakpoints, ref: Breakpoints, window: float,
+                      accepted: Optional[Dict[str, set]] = None) -> List[Tuple[int, int, float]]:
+    """
+    One-to-one matching of predicted to reference breakpoints closer than `window` bp whose labels
+    agree on both sides (so one predicted breakpoint cannot retrieve two close reference breakpoints).
+    Maximises the number of matches, then minimises the total |shift|.
+    Returns (pred index, ref index, shift = pred - ref).
+    """
+    if not pred or not ref:
+        return []
+    big = 1e9
+    cost = np.full((len(pred), len(ref)), big)
+    for i, (pb, pl, pr) in enumerate(pred):
+        for j, (rb, rl, rr) in enumerate(ref):
+            if abs(pb - rb) <= window and _label_ok(pl, rl, accepted) and _label_ok(pr, rr, accepted):
+                cost[i, j] = abs(pb - rb)
+    rows, cols = linear_sum_assignment(cost)
+    return [(int(i), int(j), pred[i][0] - ref[j][0]) for i, j in zip(rows, cols) if cost[i, j] < big]
+
+
+def _bp_row(name, pure, status, pred, ref, i=None, j=None) -> dict:
+    both = i is not None and j is not None
+    return dict(sample_name=name, is_pure=pure, status=status,
+                ref_bp=ref[j][0] if j is not None else np.nan,
+                pred_bp=pred[i][0] if i is not None else np.nan,
+                shift=pred[i][0] - ref[j][0] if both else np.nan,
+                ref_labels=f"{ref[j][1]}|{ref[j][2]}" if j is not None else "",
+                pred_labels=f"{pred[i][1]}|{pred[i][2]}" if i is not None else "")
+
+
+def breakpoint_benchmark(pred_dict: RegionsDict, ref_dict: RegionsDict, samples, windows: List[int],
+                         accepted: Optional[Dict[str, set]] = None) -> Tuple[pd.DataFrame, pd.DataFrame]:
+    """Per sample: breakpoint counts at every window, and matched / missed / extra breakpoints at the largest."""
+    rows, matches = [], []
+    wmax = max(windows)
+    for name in samples:
+        if name not in pred_dict or name not in ref_dict:
+            continue
+        pure = is_pure_sample(name)
+        pred = _breakpoints(_segments(pred_dict[name]))
+        ref = _breakpoints(_segments(ref_dict[name]))
+        for w in windows:
+            m = match_breakpoints(pred, ref, w, accepted)
+            rows.append(dict(sample_name=name, is_pure=pure, window=w,
+                             n_ref=len(ref), n_pred=len(pred), n_matched=len(m)))
+            if w != wmax:
+                continue
+            matches += [_bp_row(name, pure, "matched", pred, ref, i, j) for i, j, _ in m]
+            used_p, used_r = {i for i, _, _ in m}, {j for _, j, _ in m}
+            matches += [_bp_row(name, pure, "missed", pred, ref, j=j) for j in range(len(ref)) if j not in used_r]
+            matches += [_bp_row(name, pure, "extra", pred, ref, i=i) for i in range(len(pred)) if i not in used_p]
+    return pd.DataFrame(rows), pd.DataFrame(matches, columns=MATCH_COLS)
+
+
+def summarize_breakpoints(method: str, rows: pd.DataFrame, matches: pd.DataFrame,
+                          windows: List[int]) -> pd.DataFrame:
+    """
+    One row per (window, group). recall = matched / reference breakpoints, precision = matched /
+    predicted breakpoints (agreement, when the reference is jpHMM). Recall is NA for pure samples
+    when the reference is the truth; their precision is the false-breakpoint rate.
+    Shift statistics (pred - ref, bp) are given at the largest window.
+    """
+    wmax, out = max(windows), []
+    for w, g in rows.groupby("window"):
+        for gname, sel in SAMPLE_GROUPS.items():
+            s = sel(g)
+            if s.empty:
+                continue
+            tp, n_ref, n_pred = int(s.n_matched.sum()), int(s.n_ref.sum()), int(s.n_pred.sum())
+            rec = tp / n_ref if n_ref else np.nan
+            prec = tp / n_pred if n_pred else np.nan
+            row = dict(methods_compared=method, window=w, group=gname, n_samples=len(s),
+                       n_ref_bp=n_ref, n_pred_bp=n_pred, n_matched=tp, recall=rec, precision=prec,
+                       f1=2 * rec * prec / (rec + prec) if rec + prec > 0 else np.nan,
+                       samples_all_correct=float(((s.n_matched == s.n_ref) & (s.n_matched == s.n_pred)).mean()))
+            if w == wmax:
+                sh = sel(matches[matches["status"] == "matched"])["shift"].astype(float)
+                row.update(median_shift=sh.median(), median_abs_shift=sh.abs().median(),
+                           p90_abs_shift=sh.abs().quantile(0.9) if len(sh) else np.nan)
+            out.append(row)
+    return pd.DataFrame(out)
+
+
+# Segments
+
+def segment_benchmark(pred_dict: RegionsDict, ref_dict: RegionsDict, samples, overlap_thrs: List[float],
+                      min_overlap: int,
+                      accepted: Optional[Dict[str, set]] = None) -> pd.DataFrame:
+    """
+    One row per segment and overlap-coverage threshold. Matching is label-aware and one-to-one so
+    one long segment cannot retrieve multiple short segments. Coverage is intersection / shorter
+    segment length; a match also needs the configured minimum number of shared bases.
+    """
+    rows = []
+    for name in samples:
+        if name not in pred_dict or name not in ref_dict:
+            continue
+        pure = is_pure_sample(name)
+        p_segs, r_segs = _segments(pred_dict[name]), _segments(ref_dict[name])
+        for thr in overlap_thrs:
+            n_matches = min(len(p_segs), len(r_segs))
+            invalid_cost = float(n_matches + 1)
+            cost = np.full((len(p_segs), len(r_segs)), invalid_cost)
+            for i, p in enumerate(p_segs):
+                for j, r in enumerate(r_segs):
+                    inter = max(0, min(p[1], r[1]) - max(p[0], r[0]) + 1)
+                    shorter = min(p[1] - p[0] + 1, r[1] - r[0] + 1)
+                    coverage = _overlap_coverage(p, r)
+                    required_overlap = min(min_overlap, shorter)
+                    if (_label_ok(p[2], r[2], accepted) and inter >= required_overlap
+                            and coverage >= thr):
+                        cost[i, j] = 1.0 - coverage
+
+            matched_pred, matched_ref = set(), set()
+            if len(p_segs) and len(r_segs):
+                pred_idx, ref_idx = linear_sum_assignment(cost)
+                for i, j in zip(pred_idx, ref_idx):
+                    if cost[i, j] < invalid_cost:
+                        matched_pred.add(int(i))
+                        matched_ref.add(int(j))
+
+            for role, segs, matched in (("ref", r_segs, matched_ref), ("pred", p_segs, matched_pred)):
+                for k, s in enumerate(segs):
+                    rows.append(dict(sample_name=name, is_pure=pure, role=role, idx=k, start=s[0], end=s[1],
+                                     length=s[1] - s[0] + 1, label=s[2], overlap_thr=thr, hit=k in matched))
+    return pd.DataFrame(rows, columns=SEG_COLS)
+
+
+def segments_by_length(method: str, seg: pd.DataFrame, edges: List[int]) -> pd.DataFrame:
+    """Recall by reference-segment length and precision by predicted-segment length."""
+    labels, out = _bin_labels(edges), []
+    for thr, st in seg.groupby("overlap_thr"):
+        for role, metric in (("ref", "recall"), ("pred", "precision")):
+            d = st[st["role"] == role].copy()
+            d["bin"] = np.digitize(d["length"], edges)
+            for gname, sel in SAMPLE_GROUPS.items():
+                g = sel(d)
+                for b in [None] + list(range(len(labels))):
+                    s = g if b is None else g[g["bin"] == b]
+                    if s.empty:
+                        continue
+                    out.append(dict(methods_compared=method, overlap_thr=thr, group=gname, metric=metric,
+                                    length_bin="all" if b is None else labels[b], n_segments=len(s),
+                                    n_hit=int(s["hit"].sum()), value=float(s["hit"].mean())))
+    return pd.DataFrame(out)
+
+
+def paired_segments(seg: pd.DataFrame, m1: str, m2: str, edges: List[int]) -> pd.DataFrame:
+    """
+    Paired recall comparison of two methods on the same reference segments, with an exact
+    McNemar p-value on the segments retrieved by only one of the methods.
+    """
+    labels, out = _bin_labels(edges), []
+    for thr in sorted(seg["overlap_thr"].unique()):
+        t = seg[(seg["role"] == "ref") & (seg["overlap_thr"] == thr)]
+        a = t[t["methods_compared"] == m1].set_index(["sample_name", "idx"])
+        b = t[t["methods_compared"] == m2].set_index(["sample_name", "idx"])
+        j = a[["is_pure", "length", "hit"]].join(b[["hit"]], rsuffix="_2", how="inner").reset_index()
+        j["bin"] = np.digitize(j["length"], edges)
+        for gname, sel in SAMPLE_GROUPS.items():
+            g = sel(j)
+            for bi in [None] + list(range(len(labels))):
+                s = g if bi is None else g[g["bin"] == bi]
+                if s.empty:
+                    continue
+                h1, h2 = s["hit"].to_numpy(bool), s["hit_2"].to_numpy(bool)
+                only1, only2 = int((h1 & ~h2).sum()), int((~h1 & h2).sum())
+                out.append({"methods_compared": f"{m1}_vs_{m2}", "overlap_thr": thr, "group": gname,
+                            "length_bin": "all" if bi is None else labels[bi], "n_segments": len(s),
+                            f"recall_{m1}": h1.mean(), f"recall_{m2}": h2.mean(),
+                            "diff": h1.mean() - h2.mean(),
+                            f"only_{m1}": only1, f"only_{m2}": only2,
+                            "p_mcnemar": binomtest(only1, only1 + only2, 0.5).pvalue if only1 + only2 else np.nan})
+    return pd.DataFrame(out)
+
+
+def position_accuracy_by_length(method: str, pred_dict: RegionsDict, ref_dict: RegionsDict,
+                                ltr_dict: RegionsDict, samples, edges: List[int],
+                                accepted: Optional[Dict[str, set]] = None,
+                                wildcards: Optional[set] = None) -> pd.DataFrame:
+    """
+    Per-position accuracy (same rules as compare_regions) by the length of the reference segment
+    containing the position. Needs no matching rule or threshold.
+    """
+    labels, rows = _bin_labels(edges), []
+    for name in samples:
+        if name not in pred_dict or name not in ref_dict:
+            continue
+        p, r = _expand_regions(pred_dict[name]), _expand_regions(ref_dict[name])
+        n = min(len(p), len(r))
+        if n == 0:
+            continue
+        p, r = p[:n], r[:n]
+        seg_len = np.zeros(n, dtype=int)
+        for start, end, _ in _segments(ref_dict[name]):
+            seg_len[max(start, 1) - 1:min(end, n)] = end - start + 1
+        valid = ~_mask_from_regions(ltr_dict.get(name, []), n) & pd.notna(r) & (seg_len > 0)
+        match = _match_mask(p, r, accepted, wildcards)
+        bins = np.digitize(seg_len, edges)
+        for b in range(len(labels)):
+            sel = valid & (bins == b)
+            if sel.any():
+                rows.append(dict(sample_name=name, is_pure=is_pure_sample(name), bin=b,
+                                 n_valid=int(sel.sum()), n_match=int((match & sel).sum())))
+    df = pd.DataFrame(rows, columns=["sample_name", "is_pure", "bin", "n_valid", "n_match"])
+    out = []
+    for gname, sel_g in SAMPLE_GROUPS.items():
+        g = sel_g(df)
+        for b in [None] + list(range(len(labels))):
+            s = g if b is None else g[g["bin"] == b]
+            if s.empty:
+                continue
+            out.append(dict(methods_compared=method, group=gname,
+                            ref_segment_length="all" if b is None else labels[b],
+                            n_samples=s["sample_name"].nunique(), n_positions=int(s["n_valid"].sum()),
+                            accuracy=s["n_match"].sum() / s["n_valid"].sum()))
+    return pd.DataFrame(out)
+
+
+def run_structure_benchmark(runs: Dict[str, tuple], scored: Dict[str, object], ltr_dict: RegionsDict,
+                            args: argparse.Namespace, out_dir: Path) -> None:
+    """runs: method -> (predicted regions, reference regions, accepted, reference wildcards)."""
+    windows, overlap_thrs, edges = sorted(args.bp_windows), list(args.seg_overlap), sorted(args.seg_len_bins)
+    bp_all, match_all, seg_all, len_all, pos_all = [], [], [], [], []
+
+    for method, (pred_dict, ref_dict, accepted, wildcards) in runs.items():
+        samples = scored[method]
+        rows, matches = breakpoint_benchmark(pred_dict, ref_dict, samples, windows, accepted)
+        if rows.empty:
+            print(f"[warn] No samples to compare segments for {method}", flush=True)
+            continue
+        bp = summarize_breakpoints(method, rows, matches, windows)
+        seg = segment_benchmark(pred_dict, ref_dict, samples, overlap_thrs, args.seg_min_overlap,
+                                accepted).assign(methods_compared=method)
+        by_len = segments_by_length(method, seg, edges)
+        bp_all.append(bp)
+        match_all.append(matches.assign(methods_compared=method))
+        seg_all.append(seg)
+        len_all.append(by_len)
+        pos_all.append(position_accuracy_by_length(method, pred_dict, ref_dict, ltr_dict, samples, edges,
+                                                   accepted, wildcards))
+
+        top = bp[(bp["window"] == windows[-1]) & (bp["group"] == "all")].iloc[0]
+        print(f"[breakpoints] {method} (±{windows[-1]} bp): recall {_fmt(top['recall'])}, precision "
+              f"{_fmt(top['precision'])}, median |shift| {_fmt(top['median_abs_shift'])} bp", flush=True)
+        main_thr = by_len[(by_len["overlap_thr"] == overlap_thrs[0]) & (by_len["group"] == "all")]
+        for metric in ("recall", "precision"):
+            m = main_thr[main_thr["metric"] == metric]
+            print(f"[segments] {method} {metric} by length (overlap coverage>={overlap_thrs[0]}): "
+                  + " | ".join(f"{r.length_bin}: {_fmt(r.value)} (n={r.n_segments})" for r in m.itertuples()),
+                  flush=True)
+
+    if not seg_all:
+        return
+    seg_df = pd.concat(seg_all)
+    outputs = {
+        "breakpoints_summary.csv": pd.concat(bp_all),
+        "breakpoints_matches.csv": pd.concat(match_all),
+        "segments_detail.csv": seg_df,
+        "segments_by_length.csv": pd.concat(len_all),
+        "position_accuracy_by_length.csv": pd.concat(pos_all),
+    }
+    if {"sbtr_True", "jpHMM_True"} <= set(seg_df["methods_compared"]):
+        paired = paired_segments(seg_df, "sbtr_True", "jpHMM_True", edges)
+        outputs["segments_paired.csv"] = paired
+        p = paired[(paired["overlap_thr"] == overlap_thrs[0]) & (paired["group"] == "all")]
+        print(f"[segments] sbtr - jpHMM recall (overlap coverage>={overlap_thrs[0]}), paired: "
+              + " | ".join(f"{r.length_bin}: {r.diff:+.3f} (p={r.p_mcnemar:.2g}, n={r.n_segments})"
+                           for r in p.itertuples()), flush=True)
+    for fname, df in outputs.items():
+        df.to_csv(out_dir / fname, index=False, float_format="%.4g")
+    print(f"Wrote segment and breakpoint results in {out_dir}", flush=True)
+
+
 # Alignment context for gene-panel figures
 
 
@@ -643,6 +989,13 @@ def main() -> None:
         for method, (*_, confusion) in results.items():
             write_subtype_rows(f, method, confusion)
     print(f"Wrote per-subtype scores in {ms_per_subtype_path}", flush=True)
+
+    # Segment and breakpoint retrieval (label-aware)
+    runs = {"sbtr_jpHMM": (sbtr_regions_dict, jphmm_regions_dict, SBTR_VS_JPHMM_ACCEPTED, None)}
+    if compare_to_true:
+        runs["sbtr_True"] = (sbtr_regions_dict, true_regions_dict, None, TRUE_WILDCARDS)
+        runs["jpHMM_True"] = (jphmm_regions_dict, true_regions_dict, JPHMM_ACCEPTED, TRUE_WILDCARDS)
+    run_structure_benchmark(runs, {m: results[m][0].keys() for m in runs}, merged_ltr_regions_dict, args, out_dir)
 
     # Figures
     if not args.output_figs:

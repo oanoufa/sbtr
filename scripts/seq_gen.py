@@ -22,9 +22,10 @@ from sbtr.mutator_class import (
     _ACGT_BYTES,
 )
 from sbtr.decoder_class import CRFReferenceDecoder
-from figs import (
+from sbtr.figs import (
     plot_fragment_length_distribution,
-    plot_reference_distribution_with_year,
+    plot_subtype_distribution_with_year,
+    plot_subtype_distribution_pie,
     visualize_segment_and_mask_panel,
     visualize_generated_breakpoints,
     visualize_breakpoint_rank_profile,
@@ -58,7 +59,7 @@ DIV_WINDOW_SIZE   = config.DIV_WINDOW_SIZE
 MIN_DIV       = config.MIN_DIV
 MAX_RETRIES   = config.MAX_RETRIES
 TEST_SET_SIZE = config.TEST_SET_SIZE
-VERSION       = config.VERSION
+VERSION       = config.MAIN_VERSION
 GENES_RAW     = config.GENES_RAW
 
 MIN_SEG_LEN = config.MIN_SEG_LEN
@@ -782,7 +783,7 @@ if __name__ == "__main__":
     tasks = [dict(worker_id=i, row_start=bounds[i], row_end=bounds[i + 1], worker_seed=seeds[i])
              for i in range(n_chunks)]
 
-    print(f"\nLaunching {min(N_WORKERS, n_chunks)} workers on {n_chunks} chunks of up to {CHUNK_SIZE} rows ...")
+    print(f"\nLaunching {min(N_WORKERS, n_chunks)} workers on {n_chunks} chunks of up to {CHUNK_SIZE} sequences ...")
     with mp.Pool(min(N_WORKERS, n_chunks), initializer=_init_worker, initargs=(shared,)) as pool:
         results = list(tqdm(pool.imap(_worker, tasks), total=n_chunks, desc="Chunks", mininterval=30))
 
@@ -837,6 +838,10 @@ if __name__ == "__main__":
     os.makedirs(test_dir, exist_ok=True)
     out_test_fasta = f"{test_dir}/test_sequences_{N_SEQ}_{RP}_{PARTIAL_FRAC}.fasta"
     out_test_labels = f"{test_dir}/test_labels_{N_SEQ}_{RP}_{PARTIAL_FRAC}.csv"
+    out_test_masks = f"{test_dir}/test_loss_masks_{N_SEQ}_{RP}_{PARTIAL_FRAC}.npy"
+    test_masks = np.load(out_masks, mmap_mode="r")[test_indices]
+    np.save(out_test_masks, test_masks)
+
     ID_TO_ST_DICT = {v: k for k, v in ST_TO_ID_DICT.items()}
 
     with open(out_test_fasta, "w") as f, open(out_test_labels, "w") as lf:
@@ -862,6 +867,31 @@ if __name__ == "__main__":
                 st = ID_TO_ST_DICT[int(ids[s0])] if ids[s0] >= 0 else "U"
                 lf.write(f"{names[gi]},{s0+1},{e0},{st},{e0-s0}\n")
 
+    test_viz_dir = test_dir / "figs"
+    test_viz_dir.mkdir(parents=True, exist_ok=True)
+    print(f"\nGenerating {len(test_indices)} test sample visualizations in {test_viz_dir} ...")
+
+    decoder = CRFReferenceDecoder(bank_path=None)
+    for i, gi in enumerate(test_indices):
+        unpacked_lbl = np.unpackbits(test_labels[i], axis=-1)[:, :n_subtypes]
+        label_names = np.array([
+            ID_TO_ST_DICT[int(np.flatnonzero(pos_lbls)[0])] if np.any(pos_lbls) else "U"
+            for pos_lbls in unpacked_lbl
+        ], dtype=object)
+        regions_aligned = decoder._extract_breakpoints(label_names)
+
+        fig_path = test_viz_dir / f"{names[gi]}_test_viz.svg"
+        visualize_segment_and_mask_panel(
+            regions_aligned=regions_aligned,
+            mask_slice=test_masks[i],
+            hxb2_to_ata=hxb2_to_ata,
+            n_total=ata_len,
+            path=str(fig_path)
+        )
+
+    print(f"Successfully saved {len(test_indices)} test figures to {test_viz_dir}")
+    print(f"Saved test loss masks to {out_test_masks}")
+
     print("\n  === Generated Mutations per Sequence ===")
     muts_s = pd.Series(n_muts)
     print(f"  Min   : {muts_s.min():.0f}")
@@ -877,7 +907,22 @@ if __name__ == "__main__":
         )
 
     gen_dist_path = f"{WORKSPACE_PATH}/figs/generated_subtype_distribution_with_year.html"
-    plot_reference_distribution_with_year(gen_subtype_data, save_path=gen_dist_path)
+    plot_subtype_distribution_with_year(
+        gen_subtype_data,
+        save_path=gen_dist_path,
+        title="Generated subtype distribution and collection year",
+        subtitle=f"{len(names):,} sequences; {sum(st_counts.values()):,} subtype appearances "
+                 f"across {len(gen_subtype_data)} subtypes",
+    )
+    subtype_pie_path = f"{WORKSPACE_PATH}/figs/reference_vs_generated_subtype_distribution.html"
+    ref_st_counts = {st: len(seqs) for st, seqs in st_to_seq_dict.items()}
+    plot_subtype_distribution_pie(
+        [
+            (f"Reference sequences<br><sup>{sum(ref_st_counts.values()):,} sequences</sup>", ref_st_counts),
+            (f"Generated subtype appearances<br><sup>{sum(st_counts.values()):,} appearances</sup>", st_counts),
+        ],
+        save_path=subtype_pie_path,
+    )
 
     df_rec, df_gen = build_rec_tables(records, ata_to_hxb2)
     compare_generated_vs_real(df_rec, df_gen, ata_len, df_seg, ata_to_hxb2)
@@ -913,7 +958,7 @@ if __name__ == "__main__":
             for pos_lbls in unpacked_lbl
         ], dtype=object)
 
-        # Extract contiguous regions using your method
+        # Extract contiguous regions using the decoder
         regions_aligned = decoder._extract_breakpoints(label_names)
 
         mask_slice = read_masks[i]

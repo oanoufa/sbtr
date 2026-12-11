@@ -36,10 +36,10 @@ MIN_POSITIONS = int(HXB2_USED_LEN * 0.98) # min number of non-gap positions in a
 
 # SEQUENCE GENERATION PARAMETERS
 N_SEQ = 3000000
-RP = 0.95
-TEST_SET_SIZE = 1000
-DEFAULT_FLOOR = 0.04
-FLOORS = {"E": 0.12, "O": 0.02, "N": 0.02, "P": 0.02} # Reduce proba of drawing O,N,P, increase proba of drawing E.
+RP = 0.95 # fraction of sequences that are recombinant (i.e., not pure)
+TEST_SET_SIZE = 5000
+DEFAULT_FLOOR = 0.04 # class floor for drawing a subtype in a recombinant sequence (in ATA positions)
+FLOORS = {"E": 0.12, "O": 0.02, "N": 0.02, "P": 0.02} # Reduce proba of drawing O,N,P, increase proba of drawing E
 MAX_YEAR = 2027
 MIN_SEG_LEN = 50 # Min length of segments of a subtype in a recombinant sequence (in ATA positions)
 MAX_SUBTYPES = 7
@@ -64,7 +64,7 @@ TOP_K = 10 # Number of top CRF reference sequences to consider in the margin
 TOP_K_REF = 5 # Number of top CRF reference sequences to report in the output
 PROB_ZERO_THRESHOLD = 0.7 # Minimum output prob for a label to be considered a valid prediction (otherwise, label is set to 0)
 CRF_MATCH_MARGIN = 0.03 # If several CRFs are within this value, take into account the ambiguity
-CRF_ASSIGN_THR = 0.5 # Minimum match to assign a CRF
+CRF_ASSIGN_THR = 0.65 # Minimum match to assign a CRF
 PARTIAL_THR = 7000 # Threshold to consider a sequence full (>=7000nt) or partial (<7000nt) (LANL threshold)
 PURE_THR = 0.98 # Threshold of major class share to consider a sequence pure (>=0.98) or recombinant (<0.98)
 MIN_COVERAGE = 0.5 # a CRF can be assigned only if the number of informative positions cover at least MIN_COVERAGE % of the input sequence

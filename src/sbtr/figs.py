@@ -1678,12 +1678,16 @@ def parse_fasta_headers(filepath):
     return subtype_data
 
 
-def plot_reference_distribution_with_year(subtype_data,
-                                save_path=f"{workspace_path}/figs/subtype_distribution.html"):
+def plot_subtype_distribution_with_year(subtype_data,
+                                save_path=f"{workspace_path}/figs/subtype_distribution.html",
+                                title="Subtype distribution and collection year",
+                                subtitle=None):
     subtypes = sorted(subtype_data.keys())
     counts = [len(subtype_data[s]) for s in subtypes]
 
-    BAR_COLOR = "#072C4B"
+    # BAR_COLOR = "#072C4B"
+    # use our subtype color palette for the bars and dots instead
+    BAR_COLOR = [ST_COLORS.get(s, "#CCCCCC") for s in subtypes]
 
     fig = make_subplots(
         rows=2, cols=1,
@@ -1717,13 +1721,14 @@ def plot_reference_distribution_with_year(subtype_data,
 
     max_c = max(sizes)
     marker_sizes = [4 + 10 * (c / max_c) ** 0.5 for c in sizes]
+    dot_colors = [ST_COLORS.get(s, "#CCCCCC") for s in x_dots]
 
     fig.add_trace(
         go.Scatter(
             x=x_dots,
             y=y_dots,
             mode="markers",
-            marker=dict(size=marker_sizes, color=BAR_COLOR, opacity=0.75, line=dict(width=0)),
+            marker=dict(size=marker_sizes, color=dot_colors, opacity=0.75, line=dict(width=0)),
             text=hover,
             hovertemplate="%{text}<extra></extra>",
             showlegend=False,
@@ -1731,12 +1736,22 @@ def plot_reference_distribution_with_year(subtype_data,
         row=2, col=1,
     )
 
+    title_text = f"<b>{title}</b>"
+    if subtitle:
+        title_text += f"<br><sup>{subtitle}</sup>"
+
     fig.update_layout(
         template="plotly_white",
         plot_bgcolor="white",
         paper_bgcolor="white",
         font=dict(family="Arial", size=12),
-        margin=dict(t=30, b=60, l=70, r=30),
+        title=dict(
+            text=title_text,
+            x=0.5,
+            xanchor="center",
+            font=dict(family="Arial", size=20),
+        ),
+        margin=dict(t=100, b=60, l=70, r=30),
         height=650,
         width=1000,
     )
@@ -2136,6 +2151,62 @@ def per_subtype_per_position_graph(tool_dfs, tools, save_path, metrics=("sensiti
                     width=fig.layout.width, height=fig.layout.height - 2)
     print(f"Grid metrics comparison saved at {save_path}")
 
+def plot_subtype_distribution_pie(distributions, save_path, subtype_order=None):
+    """Render named subtype-count distributions as consistently styled donut charts."""
+    if not distributions:
+        raise ValueError("At least one subtype distribution is required")
+
+    observed = {
+        st for _, counts in distributions
+        for st, count in counts.items()
+        if count
+    }
+    preferred_order = subtype_order or sorted(observed, key=lambda st: (_st_key(st), st))
+    subtypes = [st for st in preferred_order if st in observed]
+    subtypes.extend(sorted(observed - set(subtypes), key=lambda st: (_st_key(st), st)))
+    colors = [ST_COLORS.get(st, "#CCCCCC") for st in subtypes]
+
+    fig = make_subplots(
+        rows=1,
+        cols=len(distributions),
+        specs=[[{"type": "domain"} for _ in distributions]],
+        subplot_titles=tuple(title for title, _ in distributions),
+    )
+
+    for col, (_, counts) in enumerate(distributions, start=1):
+        fig.add_trace(
+            go.Pie(
+                labels=subtypes,
+                values=[counts.get(st, 0) for st in subtypes],
+                sort=False,
+                marker=dict(colors=colors, line=dict(color="#FFFFFF", width=0.5)),
+                texttemplate="<b>%{label}</b><br>%{percent}",
+                textposition="inside",
+                insidetextfont=dict(size=14, family="Arial"),
+                hole=0.3,
+                hovertemplate="<b>%{label}</b><br>Count: %{value:,}<br>Percentage: %{percent}<extra></extra>",
+                showlegend=False,
+            ),
+            row=1, col=col,
+        )
+
+    fig.update_layout(
+        template="plotly_white",
+        margin=dict(t=100, b=35, l=35, r=35),
+        width=max(700 * len(distributions), 1000),
+        height=700,
+        font=dict(family="Arial", size=20),
+        uniformtext=dict(minsize=14, mode="hide"),
+    )
+    fig.update_annotations(font=dict(family="Arial", size=20))
+
+    fig.write_html(save_path)
+    path = Path(save_path)
+    fig.write_image(path.with_suffix(".svg"))
+    print(f"Subtype distribution pie chart saved at {save_path}")
+    return fig
+
+
 def pie_infections_sequences_dist(plot_df_path, xlsx_path, save_path):
 
     def get_global_2020_24_counts(xlsx_path, sheet_name="Table2"):
@@ -2188,58 +2259,16 @@ def pie_infections_sequences_dist(plot_df_path, xlsx_path, save_path):
     # right panel: Table2, Global, 2020-24, from Khalid et al 2026
     right_counts = get_global_2020_24_counts(xlsx_path)
 
-    colour_map = ST_COLORS
-
-    fig = make_subplots(
-        rows=1, cols=2,
-        specs=[[{'type': 'domain'}, {'type': 'domain'}]],
-        subplot_titles=(
-            f"LANL HIV Database Sequences<br><sup>{n_total_left:,} sequences</sup>",
-            "Global infections, 2020–24<br><sup>Khalid et al., 2026</sup>"
-        )
+    left_count_map = dict(zip(left_counts['Subtype Group'].astype(str), left_counts['Count']))
+    right_count_map = dict(zip(right_counts['Subtype Group'].astype(str), right_counts['Count']))
+    return plot_subtype_distribution_pie(
+        [
+            (f"LANL HIV Database Sequences<br><sup>{n_total_left:,} sequences</sup>", left_count_map),
+            ("Global infections, 2020–24<br><sup>Khalid et al., 2026</sup>", right_count_map),
+        ],
+        save_path,
+        subtype_order=right_counts['Subtype Group'].astype(str).tolist(),
     )
-
-    fig.add_trace(go.Pie(
-        labels=left_counts['Subtype Group'], values=left_counts['Count'], sort=False,
-        marker=dict(colors=[colour_map.get(l, '#a6a6a6') for l in left_counts['Subtype Group']],
-                    line=dict(color='#FFFFFF', width=0.5)),
-        texttemplate="<b>%{label}</b><br>(%{percent})",
-        textposition='auto',
-        hole=0.3,
-        # insidetextorientation='auto',
-        # rotation=140,
-        hovertemplate="<b>%{label}</b><br>Count: %{value:,}<br>Percentage: %{percent}<extra></extra>",
-        legendgroup="subtype", showlegend=False,
-    ), row=1, col=1)
-
-    fig.add_trace(go.Pie(
-        labels=right_counts['Subtype Group'], values=right_counts['Count'], sort=False,
-        marker=dict(colors=[colour_map.get(l, '#a6a6a6') for l in right_counts['Subtype Group']],
-                    line=dict(color='#FFFFFF', width=0.5)),
-        texttemplate="<b>%{label}</b><br>%{percent}",
-        textposition='auto',
-        hole=0.3,
-        # insidetextorientation='auto',
-        # rotation=140,
-        hovertemplate="<b>%{label}</b><br>Percentage: %{percent}<extra></extra>",
-        legendgroup="subtype", showlegend=False,  # left panel's legend already covers every group
-    ), row=1, col=2)
-
-    fig.update_layout(
-        template="plotly_white",
-        # title_text='<b>Distribution of HIV-1 subtypes</b>',
-        # legend=dict(title="<b>Sequence group</b>", orientation="v",
-        #             yanchor="middle", y=0.5, xanchor="left", x=1.02,
-        #             bgcolor="rgba(255,255,255,0.8)", bordercolor="lightgray", borderwidth=1),
-        margin=dict(t=120, b=40, l=40, r=160),
-        width=1500, height=650,
-        # paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)',
-    )
-
-    fig.write_html(save_path)
-    path = Path(save_path)
-    fig.write_image(path.with_suffix(".svg"))
-    print(f"Pie comparison saved at {save_path}")
 
 
 def infection_map(xlsx_path, save_path, max_pie_diameter=0.28, min_pie_diameter=0.045):
@@ -2495,9 +2524,12 @@ if __name__ == "__main__":
 
     save_path_ref_dist = f"{workspace_path}/figs/reference_subtype_distribution_with_year.html"
 
-    fig = plot_reference_distribution_with_year(
+    fig = plot_subtype_distribution_with_year(
         subtype_data,
-        save_path=save_path_ref_dist)
+        save_path=save_path_ref_dist,
+        title="Reference subtype distribution and collection year",
+        subtitle=f"{total:,} sequences across {len(subtype_data)} subtypes",
+    )
 
     # rate array for diversity
     ata_to_hxb2, hxb2_to_ata = config.build_hxb2_ata_maps(hxb2_ata_seq)
