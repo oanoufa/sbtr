@@ -2126,7 +2126,7 @@ def per_subtype_per_position_graph(tool_dfs, tools, save_path, metrics=("sensiti
                 ),
                 row=row, col=1,
             )
-        fig.update_yaxes(range=[0.6, 1.0], row=row, col=1)
+        fig.update_yaxes(range=[0.8, 1.0], row=row, col=1)
  
     fig.update_layout(
         template="plotly_white",
@@ -2150,6 +2150,158 @@ def per_subtype_per_position_graph(tool_dfs, tools, save_path, metrics=("sensiti
     fig.write_image(path.with_suffix(".pdf"),
                     width=fig.layout.width, height=fig.layout.height - 2)
     print(f"Grid metrics comparison saved at {save_path}")
+
+def plot_segment_and_breakpoint_retrieval(
+    segment_metrics, breakpoint_metrics, save_path, overlap_thr, sample_count, group="all"
+):
+    """Compare segment and breakpoint retrieval for sbtr and jpHMM in one figure."""
+    segment_required = {
+        "methods_compared", "overlap_thr", "group", "metric", "length_bin", "n_segments", "value",
+    }
+    breakpoint_required = {
+        "methods_compared", "window", "group", "recall", "precision",
+        "n_matched", "n_ref_bp", "n_pred_bp",
+    }
+    missing_segment = segment_required - set(segment_metrics.columns)
+    if missing_segment:
+        raise ValueError(f"Segment metrics are missing required columns: {sorted(missing_segment)}")
+    missing_breakpoint = breakpoint_required - set(breakpoint_metrics.columns)
+    if missing_breakpoint:
+        raise ValueError(f"Breakpoint metrics are missing required columns: {sorted(missing_breakpoint)}")
+
+    methods = ("sbtr_True", "jpHMM_True")
+    segment_data = segment_metrics[
+        segment_metrics["methods_compared"].isin(methods)
+        & (segment_metrics["overlap_thr"] == overlap_thr)
+        & (segment_metrics["group"] == group)
+        & segment_metrics["metric"].isin(("recall", "precision"))
+        & (segment_metrics["length_bin"] != "all")
+    ]
+    if set(segment_data["methods_compared"]) != set(methods):
+        raise ValueError("Segment metrics must include both sbtr_True and jpHMM_True")
+    for metric in ("recall", "precision"):
+        if segment_data[segment_data["metric"] == metric].empty:
+            raise ValueError(f"Segment metrics have no {metric} values for the selected filters")
+
+    breakpoint_data = breakpoint_metrics[
+        breakpoint_metrics["methods_compared"].isin(methods)
+        & (breakpoint_metrics["group"] == group)
+    ]
+    if set(breakpoint_data["methods_compared"]) != set(methods):
+        raise ValueError("Breakpoint metrics must include both sbtr_True and jpHMM_True")
+    method_windows = {
+        method: set(breakpoint_data.loc[breakpoint_data["methods_compared"] == method, "window"])
+        for method in methods
+    }
+    if not method_windows[methods[0]] or method_windows[methods[0]] != method_windows[methods[1]]:
+        raise ValueError("Both methods must include breakpoint metrics for the same windows")
+
+    colors = {method: COLOR_SCHEME[i % len(COLOR_SCHEME)] for i, method in enumerate(methods)}
+    display_names = {"sbtr_True": "sbtr", "jpHMM_True": "jpHMM"}
+    length_bins = segment_data["length_bin"].drop_duplicates().tolist()
+    breakpoint_windows = sorted(method_windows[methods[0]])
+    fig = make_subplots(
+        rows=2,
+        cols=2,
+        shared_yaxes=True,
+        subplot_titles=(
+            "Segment recall by reference segment length",
+            "Segment precision by predicted segment length",
+            "Breakpoint recall by accepted window",
+            "Breakpoint precision by accepted window",
+        ),
+        horizontal_spacing=0.1,
+        vertical_spacing=0.16,
+    )
+
+    for col, metric in enumerate(("recall", "precision"), start=1):
+        metric_data = segment_data[segment_data["metric"] == metric]
+        for method in methods:
+            method_data = metric_data[metric_data["methods_compared"] == method].set_index("length_bin")
+            method_data = method_data.reindex(length_bins)
+            fig.add_trace(
+                go.Scatter(
+                    x=length_bins,
+                    y=method_data["value"],
+                    customdata=method_data[["n_segments"]],
+                    mode="lines+markers",
+                    name=display_names[method],
+                    legendgroup=method,
+                    showlegend=(col == 1),
+                    line=dict(color=colors[method]),
+                    marker=dict(color=colors[method]),
+                    hovertemplate=(
+                        "Length: %{x}<br>Score: %{y:.1%}<br>"
+                        "Segments: %{customdata[0]}<extra>%{fullData.name}</extra>"
+                    ),
+                ),
+                row=1,
+                col=col,
+            )
+
+    for col, metric in enumerate(("recall", "precision"), start=1):
+        for method in methods:
+            method_data = (
+                breakpoint_data[breakpoint_data["methods_compared"] == method]
+                .sort_values("window")
+            )
+            fig.add_trace(
+                go.Scatter(
+                    x=method_data["window"],
+                    y=method_data[metric],
+                    customdata=method_data[["n_matched", "n_ref_bp", "n_pred_bp"]],
+                    mode="lines+markers",
+                    name=display_names[method],
+                    legendgroup=method,
+                    showlegend=False,
+                    line=dict(color=colors[method]),
+                    marker=dict(color=colors[method]),
+                    hovertemplate=(
+                        "Accepted window: ±%{x} bp<br>Score: %{y:.1%}<br>"
+                        "Matched: %{customdata[0]}<br>Reference breakpoints: %{customdata[1]}<br>"
+                        "Predicted breakpoints: %{customdata[2]}<extra>%{fullData.name}</extra>"
+                    ),
+                ),
+                row=2,
+                col=col,
+            )
+
+    for row in (1, 2):
+        for col in (1, 2):
+            fig.update_yaxes(
+                range=[0, 1.05],
+                tickmode="array",
+                tickvals=[0, 0.2, 0.4, 0.6, 0.7, 0.8, 0.9, 1],
+                tickformat=".1f",
+                row=row,
+                col=col,
+            )
+    for col in (1, 2):
+        fig.update_xaxes(title_text="Segment length (bp)", row=1, col=col)
+        fig.update_xaxes(
+            title_text="Accepted window (± bp)",
+            tickmode="array",
+            tickvals=breakpoint_windows,
+            range=[min(breakpoint_windows) - 3, max(breakpoint_windows) + 3],
+            row=2,
+            col=col,
+        )
+
+    fig.update_layout(
+        template="plotly_white",
+        title=(
+            "Segment and breakpoint retrieval"
+            f"<br><sup>Segment overlap coverage (intersection / longer segment length) ≥ {overlap_thr:g}; "
+            f"{sample_count} synthetic recombinants</sup>"
+        ),
+        width=1200,
+        height=850,
+        legend_title_text="Method",
+        margin=dict(l=60, r=40, t=130, b=70),
+    )
+    fig.write_image(save_path)
+    print(f"Segment and breakpoint retrieval figure saved at {save_path}")
+    return fig
 
 def plot_subtype_distribution_pie(distributions, save_path, subtype_order=None):
     """Render named subtype-count distributions as consistently styled donut charts."""
@@ -2633,11 +2785,13 @@ if __name__ == "__main__":
     }
 
     save_path=f"{workspace_path}/figs/ppb_sbtr_jphmm_true.html"
+    subtypes=['A1', 'B', 'C', 'D', 'F1', 'G', 'H', 'J', 'K', 'L']
     per_subtype_per_position_graph(
         tool_dfs,
         tools=["sbtr", "jpHMM"],
         save_path=save_path,
         metrics=("sensitivity", "precision"),
+        subtypes=subtypes,
     )
 
 

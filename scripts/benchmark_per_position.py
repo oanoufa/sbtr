@@ -9,8 +9,11 @@ import re
 from scipy.optimize import linear_sum_assignment
 from scipy.stats import binomtest
 
-from sbtr.config import HXB2_ACC, PARTIAL_THR, build_hxb2_ata_maps
-from sbtr.figs import visualize_region_comparison
+from sbtr.config import HXB2_ACC, PARTIAL_THR, build_hxb2_ata_maps, WORKSPACE_PATH
+from sbtr.figs import (
+    plot_segment_and_breakpoint_retrieval,
+    visualize_region_comparison,
+)
 
 Regions = List[Tuple[int, int, str]]
 RegionsDict = Dict[str, Regions]
@@ -20,6 +23,7 @@ LTR_SBTR = {"5'LTR", "3'LTR"}                 # sbtr LTR labels
 LTR_JPHMM = {"5'-Insertion", "3'-Insertion"}  # jpHMM LTR labels
 LTR_ALL = LTR_SBTR | LTR_JPHMM | {"LTR"}
 PURE_PREFIX = "p_"                            # pure (non-recombinant) sample names start with this
+SEGMENT_EXCLUDED_SAMPLE_RE = re.compile(r"(?<![A-Z0-9])(?:A5U?|O|N|P)(?![A-Z0-9])", re.IGNORECASE)
 GAP_CHARS = (ord("-"), ord("."))
 
 # Prediction label -> true labels it is also accepted for (one-directional). jpHMM has no pure E reference: its "E" is CRF01_AE, which is A1 in pol in our labelling. So jpHMM "E" on a true "A1" position is correct, but a predicted "A1" on a true "E" is not.
@@ -48,14 +52,14 @@ def parse_args() -> argparse.Namespace:
                         help="MAFFT compact mapout (insertions removed by --keeplength) for the "
                              "sequences in --aligned_fasta. Needed to map raw positions to alignment "
                              "columns when sequences have insertions relative to the alignment.")
-    parser.add_argument("--bp_windows", type=int, nargs="+", default=[25, 50, 100],
+    parser.add_argument("--bp_windows", type=int, nargs="+", default=[5, 10, 15, 20, 30, 40, 50],
                         help="Tolerances (bp) for breakpoint matching. Recall/precision are reported at each; "
                              "the shift distribution is reported for the largest.")
-    parser.add_argument("--seg_overlap", type=float, nargs="+", default=[0.5, 0.3],
-                        help="Overlap-coverage thresholds (intersection / shorter segment) for segment matching. The first is used for the console summary.")
+    parser.add_argument("--seg_overlap", type=float, nargs="+", default=[0.5],
+                        help="Overlap-coverage thresholds (intersection / longer segment) for segment matching. The first is used for the console summary.")
     parser.add_argument("--seg_min_overlap", type=int, default=10,
                         help="Minimum shared bases for a segment match, capped at the shorter segment's length.")
-    parser.add_argument("--seg_len_bins", type=int, nargs="+", default=[50, 100, 250, 500, 1000, 2500],
+    parser.add_argument("--seg_len_bins", type=int, nargs="+", default=[50, 100, 250, 1000],
                         help="Bin edges (bp) for stratifying by segment length.")
     parser.add_argument("--output_figs", action="store_true",
                         help="If set, output comparison figures (SVG).")
@@ -107,6 +111,12 @@ def _mask_from_regions(regions: Regions, length: int) -> np.ndarray:
 
 def is_pure_sample(sample_name: str) -> bool:
     return sample_name.startswith(PURE_PREFIX)
+
+
+def is_excluded_segment_sample(sample_name: str) -> bool:
+    """Whether a sample name identifies an A5, O, N, or P sequence."""
+    name = sample_name[len(PURE_PREFIX):] if sample_name.startswith(PURE_PREFIX) else sample_name
+    return SEGMENT_EXCLUDED_SAMPLE_RE.search(name) is not None
 
 
 
@@ -404,6 +414,11 @@ def _segments(regions: Regions) -> Regions:
     return segs
 
 
+def _has_a1_and_e(regions: Regions) -> bool:
+    labels = {label for _, _, label in _segments(regions)}
+    return {"A1", "E"} <= labels
+
+
 def _breakpoints(segs: Regions) -> Breakpoints:
     """
     (boundary, left label, right label) between consecutive segments. The boundary is the midpoint
@@ -418,10 +433,10 @@ def _label_ok(pred: str, ref: str, accepted: Optional[Dict[str, set]]) -> bool:
 
 
 def _overlap_coverage(a: Tuple[int, int, str], b: Tuple[int, int, str]) -> float:
-    """Fraction of the shorter segment covered by the intersection."""
+    """Fraction of the longer segment covered by the intersection."""
     inter = max(0, min(a[1], b[1]) - max(a[0], b[0]) + 1)
-    shorter = min(a[1] - a[0] + 1, b[1] - b[0] + 1)
-    return inter / shorter if shorter > 0 else 0.0
+    longer = max(a[1] - a[0] + 1, b[1] - b[0] + 1)
+    return inter / longer if longer > 0 else 0.0
 
 
 def _bin_labels(edges: List[int]) -> List[str]:
@@ -521,7 +536,7 @@ def segment_benchmark(pred_dict: RegionsDict, ref_dict: RegionsDict, samples, ov
                       accepted: Optional[Dict[str, set]] = None) -> pd.DataFrame:
     """
     One row per segment and overlap-coverage threshold. Matching is label-aware and one-to-one so
-    one long segment cannot retrieve multiple short segments. Coverage is intersection / shorter
+    one long segment cannot retrieve multiple short segments. Coverage is intersection / longer
     segment length; a match also needs the configured minimum number of shared bases.
     """
     rows = []
@@ -655,15 +670,53 @@ def run_structure_benchmark(runs: Dict[str, tuple], scored: Dict[str, object], l
     """runs: method -> (predicted regions, reference regions, accepted, reference wildcards)."""
     windows, overlap_thrs, edges = sorted(args.bp_windows), list(args.seg_overlap), sorted(args.seg_len_bins)
     bp_all, match_all, seg_all, len_all, pos_all = [], [], [], [], []
+    true_methods = ("sbtr_True", "jpHMM_True")
+    shared_true_segment_samples = None
+    if set(true_methods) <= set(runs) and set(true_methods) <= set(scored):
+        sbtr_pred, sbtr_ref, *_ = runs["sbtr_True"]
+        jphmm_pred, jphmm_ref, *_ = runs["jpHMM_True"]
+        common_scored = set(scored["sbtr_True"]) & set(scored["jpHMM_True"])
+        shared_true_segment_samples = [
+            name for name in scored["sbtr_True"]
+            if name in common_scored
+            and name in sbtr_pred and name in sbtr_ref
+            and name in jphmm_pred and name in jphmm_ref
+            and not is_excluded_segment_sample(name)
+            and not is_pure_sample(name)
+            and not _has_a1_and_e(sbtr_ref[name])
+            and not _has_a1_and_e(jphmm_ref[name])
+        ]
+        print(f"[info] Using {len(shared_true_segment_samples)} common non-pure samples "
+              "for sbtr/jpHMM segment metrics", flush=True)
 
     for method, (pred_dict, ref_dict, accepted, wildcards) in runs.items():
-        samples = scored[method]
-        rows, matches = breakpoint_benchmark(pred_dict, ref_dict, samples, windows, accepted)
+        samples = list(scored[method])
+        excluded_by_name = {name for name in samples if is_excluded_segment_sample(name)}
+        benchmark_samples = [name for name in samples if name not in excluded_by_name]
+        if excluded_by_name:
+            print(f"[info] Excluding {len(excluded_by_name)} A5/O/N/P samples by name "
+                  f"from segment/breakpoint metrics for {method}", flush=True)
+        excluded_by_labels = {name for name in benchmark_samples
+                              if _has_a1_and_e(ref_dict.get(name, []))}
+        if excluded_by_labels:
+            benchmark_samples = [name for name in benchmark_samples if name not in excluded_by_labels]
+            print(f"[info] Excluding {len(excluded_by_labels)} {method} segment/breakpoint samples "
+                  "with both A1 and E in the reference labels", flush=True)
+
+        rows, matches = breakpoint_benchmark(pred_dict, ref_dict, benchmark_samples, windows, accepted)
         if rows.empty:
             print(f"[warn] No samples to compare segments for {method}", flush=True)
             continue
         bp = summarize_breakpoints(method, rows, matches, windows)
-        seg = segment_benchmark(pred_dict, ref_dict, samples, overlap_thrs, args.seg_min_overlap,
+        if method in true_methods and shared_true_segment_samples is not None:
+            segment_samples = shared_true_segment_samples
+        else:
+            segment_samples = [name for name in benchmark_samples if not is_pure_sample(name)]
+            excluded_pure = len(benchmark_samples) - len(segment_samples)
+            if excluded_pure:
+                print(f"[info] Excluding {excluded_pure} pure samples from segment metrics for {method}",
+                      flush=True)
+        seg = segment_benchmark(pred_dict, ref_dict, segment_samples, overlap_thrs, args.seg_min_overlap,
                                 accepted).assign(methods_compared=method)
         by_len = segments_by_length(method, seg, edges)
         bp_all.append(bp)
@@ -682,6 +735,19 @@ def run_structure_benchmark(runs: Dict[str, tuple], scored: Dict[str, object], l
             print(f"[segments] {method} {metric} by length (overlap coverage>={overlap_thrs[0]}): "
                   + " | ".join(f"{r.length_bin}: {_fmt(r.value)} (n={r.n_segments})" for r in m.itertuples()),
                   flush=True)
+
+    shared_breakpoint_summary = None
+    if args.output_figs and shared_true_segment_samples:
+        shared_breakpoint_summaries = []
+        for method in true_methods:
+            pred_dict, ref_dict, accepted, _ = runs[method]
+            rows, matches = breakpoint_benchmark(
+                pred_dict, ref_dict, shared_true_segment_samples, windows, accepted
+            )
+            shared_breakpoint_summaries.append(
+                summarize_breakpoints(method, rows, matches, windows)
+            )
+        shared_breakpoint_summary = pd.concat(shared_breakpoint_summaries, ignore_index=True)
 
     if not seg_all:
         return
@@ -702,6 +768,20 @@ def run_structure_benchmark(runs: Dict[str, tuple], scored: Dict[str, object], l
                            for r in p.itertuples()), flush=True)
     for fname, df in outputs.items():
         df.to_csv(out_dir / fname, index=False, float_format="%.4g")
+
+    length_df = outputs["segments_by_length.csv"]
+    if (args.output_figs and "methods_compared" in length_df
+            and {"sbtr_True", "jpHMM_True"} <= set(length_df["methods_compared"])
+            and shared_breakpoint_summary is not None
+            and shared_true_segment_samples):
+        save_path = Path(WORKSPACE_PATH) / "figs" / "segment_breakpoint_retrieval.svg"
+        plot_segment_and_breakpoint_retrieval(
+            length_df,
+            shared_breakpoint_summary,
+            save_path,
+            overlap_thr=overlap_thrs[0],
+            sample_count=len(shared_true_segment_samples),
+        )
     print(f"Wrote segment and breakpoint results in {out_dir}", flush=True)
 
 
