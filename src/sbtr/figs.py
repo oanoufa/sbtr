@@ -2300,6 +2300,7 @@ def plot_segment_and_breakpoint_retrieval(
         margin=dict(l=60, r=40, t=130, b=70),
     )
     fig.write_image(save_path)
+    fig.write_image(Path(save_path).with_suffix(".pdf"))
     print(f"Segment and breakpoint retrieval figure saved at {save_path}")
     return fig
 
